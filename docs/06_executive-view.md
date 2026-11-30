@@ -40,7 +40,7 @@ in `src/content/executive.ts` (the gate keeps a copy in `gate/areas.mjs`, `EXEC_
 
 ## The data file `content/executive.json`
 
-Valid against `src/content/executive.schema.json` (version 2.0.0, the contract; bundled into the package). Every text field is
+Valid against `src/content/executive.schema.json` (version 2.1.0, the contract; bundled into the package). Every text field is
 `{ "en": ..., "es": ... }`; nothing outside these fields is allowed. The 0.12.0 fields (`executive`, `organisation`,
 `initiative`, `why_now`, `vision`, `outcomes`, a top-level `four_cs`, `dialogue`) no longer exist.
 
@@ -48,7 +48,7 @@ Valid against `src/content/executive.schema.json` (version 2.0.0, the contract; 
 |---|---|---|
 | landing | `title`, `key_statement` | The problem's title; one or two sentences |
 | landing | `headline_figures` | 2 or 3: `heading`, `value`, `unit`, `source` (a source id) |
-| 1 | `pain` | `key_message`; `paragraphs` (2 or 3); `bearers` (3 to 5: `who`, `cost`, `measure`); `figures` (2 to 4, as the headline figures); `causes` (3 to 5: `cause`, `weight` a whole percent, the weights add to at most 100) |
+| 1 | `pain` | `key_message`; `paragraphs` (2 or 3); `bearers` (3 to 5: `who`, `cost`, `measure`); `figures` (2 to 4, as the headline figures); `causes` (3 to 5: `cause`, `weight` a whole percent or `null`, optional bilingual `weight_note` required for `null`; known weights add to at most 100) |
 | 2 | `context` | `key_message`; `paragraphs` (1 or 2); `setting`; `forces` (3 or 4: `force`, `direction` rising, easing or steady); `evidence` (1 to 4: `statement`, `source`) |
 | 3 | `situation` | `key_message`; `roles` (3 to 5: `role`, `decides`, `needs`); `interaction` (one sentence); `state_of_the_art` (3 to 5: `approach`, `achieves`, `falls_short`, `source`); `status` (`heading`, `value`, `unit`, `date`, `source`) |
 | 4 | `trends` | `key_message`; `items` (3 to 5: `trend`, `kind` regulatory, technological, market or practice, `direction`, `horizon` now, two_years or ten_years, `signal` with `statement` and `source`, `effect`, `confidence` low, medium or high) |
@@ -60,6 +60,14 @@ The floors are minimum and maximum counts of rows (`minItems`, `maxItems` in the
 hold the same numbers and a unit test keeps them equal. An invalid file renders an error state in the view that lists each field
 path and its problem, and fails the gate with the same list. A field missing from the file is a validation error, never an empty
 rendering.
+
+### Causes without measured shares
+
+Use a whole percent from 1 to 100 only when evidence supports that causal share. When the share is unknown, use `weight: null`
+and a bilingual `weight_note` explaining the evidence limit in one sentence of at least eight words and at most thirty words.
+The row shows "Not quantified" or "Sin cuantificar" and its note, without a percentage or bar. Unknown shares are not zero.
+Known and unknown rows can coexist; the sum of known shares must not exceed 100. A numeric row can also carry a note, which
+the view displays. Existing numeric documents remain valid under schema 2.1.0.
 
 ### Sources are links
 
@@ -213,7 +221,7 @@ npx caos-shell-gate --serve dist --expect-brand <Brand> --routes /introduction
 
 `validateExecutive(data)` (exported by the package; call it in a unit test of the product) returns the list of `{ path, message }`
 problems (empty when valid). The gate, on `/introduction`, checks that the executive view is the first and default view; that the
-`ExecutiveView` is present, in the executive view, with `data-executive-schema="2.0.0"` and `data-executive-valid="true"`; the
+`ExecutiveView` is present, in the executive view, with `data-executive-schema="2.1.0"` and `data-executive-valid="true"`; the
 landing block; the five sub-tabs by title and order, each visited in both languages, each opening with its key message line; every
 floor on the rendered rows; the 4 C's with their names and definitions; the writing limits and the no-client, no-promotion wording
 on the rendered text; that no rubric label or question is printed; that no section, text or equation sits beside the view; that

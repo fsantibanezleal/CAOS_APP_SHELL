@@ -173,7 +173,7 @@ export const EXECUTIVE_FLOORS = ['executive', 'executive-view', 'initiative', 'o
 // (conventions/problem-context-first.md). Its structure and its floors are `src/content/executive.schema.json`; its writing
 // limits, its floors and its 4 C's are here AND in `src/content/executive.ts` (test/executive.test.ts keeps them equal): the
 // gate measures the rendered page, the component validates the data.
-export const EXEC_SCHEMA_VERSION = '2.0.0';
+export const EXEC_SCHEMA_VERSION = '2.1.0';
 export const EXEC_LIMITS = {
   maxWords: 30,
   minParagraphWords: 25,
@@ -236,13 +236,13 @@ export const EXEC_LINKS = {
 
 /** How many sentences a field of the view may hold: one for the single-sentence fields, two for the key statement, no limit otherwise. */
 export const execSentenceLimit = (path) =>
-  /^title$|\.key_message$|^context\.evidence\[\d+\]\.statement$|^situation\.interaction$|\.signal\.statement$|^proposal\.four_cs\[\d+\]\.applies$|^proposal\.actions\[\d+\]\.(action|check)$|^proposal\.(risks|unknowns)\[\d+\]$|^proposal\.handoff$|^illustrations\.\w+\.caption$/.test(path)
+  /^title$|\.key_message$|^pain\.causes\[\d+\]\.weight_note$|^context\.evidence\[\d+\]\.statement$|^situation\.interaction$|\.signal\.statement$|^proposal\.four_cs\[\d+\]\.applies$|^proposal\.actions\[\d+\]\.(action|check)$|^proposal\.(risks|unknowns)\[\d+\]$|^proposal\.handoff$|^illustrations\.\w+\.caption$/.test(path)
     ? 1
     : path === 'key_statement'
       ? 2
       : undefined;
 /** The fewest words a field of the view may hold: a paragraph needs EXEC_LIMITS.minParagraphWords. */
-export const execMinWords = (path) => (/\.paragraphs\[\d+\]$/.test(path) ? EXEC_LIMITS.minParagraphWords : undefined);
+export const execMinWords = (path) => (/^pain\.causes\[\d+\]\.weight_note$/.test(path) ? 8 : /\.paragraphs\[\d+\]$/.test(path) ? EXEC_LIMITS.minParagraphWords : undefined);
 
 const sentencesOf = (text) =>
   text

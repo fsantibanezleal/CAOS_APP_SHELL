@@ -89,8 +89,8 @@ test('unavailable or singular SVG matrices never fabricate passing bounds', () =
 });
 
 test('the schema accepts the fixture and the validator reports no problem', () => {
-  assert.equal(EXECUTIVE_SCHEMA_VERSION, '2.0.0');
-  assert.match(schema.title, /version 2\.0\.0/);
+  assert.equal(EXECUTIVE_SCHEMA_VERSION, '2.1.0');
+  assert.match(schema.title, /version 2\.1\.0/);
   assert.equal(schema.$id.endsWith('executive.schema.json'), true);
   assert.deepEqual(validateExecutive(fixture), []);
   // the 0.12.0 fields are gone

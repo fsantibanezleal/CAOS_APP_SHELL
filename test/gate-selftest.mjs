@@ -27,6 +27,8 @@ const SHOWCASE = { routes: '/story/measure,/story/phase,/story/decision', requir
 
 /** One plant per check (and per distinct trap inside a check); `expect` must appear among the failures. */
 const PLANTS = [
+  // SHD-089/092: no invented shares and no unqualified unknown state.
+  { id: 'exec-unquantified-no-note', check: 'ADR-0017.2', re: /the data file is not valid.*pain\.causes\[0\]\.weight_note/, opts: { routes: '/introduction' } },
   { id: 'landing-app', check: 'G4', re: /the root opened \/, not the Introduction/, opts: { routes: '/introduction' } },
   { id: 'brand', check: 'G1', re: /not "GateFixture"/ },
   { id: 'mode-theme', check: 'G2', re: /data-theme=dark/, opts: { routes: '/app,/introduction' } },
@@ -318,6 +320,8 @@ const PLANTS = [
 
 /** Legitimate pages that the gate once failed (ADR-0017 2.1 allows them): each must pass every check, in both languages. */
 const LEGIT = [
+  { id: 'legit-unquantified-shares', opts: { routes: '/introduction', themes: 'light,dark' } },
+  { id: 'legit-unquantified-mixed', opts: { routes: '/introduction', themes: 'light,dark' } },
   // SHG-076: negative local text coordinates become valid root coordinates after translation.
   { id: 'legit-exec-illustration-transformed-inside', opts: { routes: '/introduction', themes: 'light,dark' } },
   // long case names the shell's case select shows whole (the consumer trial of 0.17.0: names of 241 and 311 px in 181 px of room, then 354 and 398 px that need three lines)
