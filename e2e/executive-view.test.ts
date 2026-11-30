@@ -21,6 +21,16 @@ before(async () => {
         import React from 'react'; import { createRoot } from 'react-dom/client';
         import { DocPage, ExecutiveView, Tabs, useLangStore } from './src/index';
         import data from './test/gate-fixture/executive/executive.json';
+        const weightMode = new URLSearchParams(window.location.search).get('weights');
+        if (weightMode) {
+          data.pain.causes.forEach((cause, i) => {
+            cause.weight = weightMode === 'mixed' && i === 0 ? 35 : null;
+            cause.weight_note = {
+              en: 'Published evidence does not quantify the relative contributions of these causes.',
+              es: 'La evidencia publicada no cuantifica las contribuciones relativas de estas causas.',
+            };
+          });
+        }
         // the composition every product uses (an Introduction: the page, its two views, the executive one first)
         function App() {
           return (
@@ -75,6 +85,37 @@ after(async () => {
 });
 
 const WIDE = ':root, :root[data-theme] { --font-sans: Verdana, "DejaVu Sans", sans-serif !important; }';
+
+test('unquantified cause weights remain explicit and readable without magnitude bars', async () => {
+  for (const width of [390, 1280]) {
+    for (const theme of ['light', 'dark']) {
+      for (const lang of ['en', 'es']) {
+        for (const mode of ['all', 'mixed']) {
+          const page = await browser.newPage({ viewport: { width, height: 900 } });
+          try {
+            await page.goto(`${address}/?weights=${mode}`);
+            await page.evaluate(({ theme, lang }) => {
+              document.documentElement.dataset.theme = theme;
+              (window as any).__setLang(lang);
+            }, { theme, lang });
+            const causes = page.locator('.caos-exec-causes');
+            await causes.waitFor();
+            const unknown = causes.locator('[data-exec-weight="unquantified"]');
+            assert.equal(await unknown.count(), mode === 'all' ? 3 : 2);
+            assert.equal(await unknown.locator('.caos-exec-bar').count(), 0);
+            assert.ok((await unknown.first().innerText()).includes(lang === 'en' ? 'Not quantified' : 'Sin cuantificar'));
+            assert.ok((await unknown.first().ariaSnapshot()).includes(lang === 'en' ? 'Published evidence' : 'La evidencia publicada'));
+            assert.equal(await causes.locator('.caos-exec-bar').count(), mode === 'mixed' ? 1 : 0);
+            const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+            assert.equal(overflow, false, `${width} ${theme} ${lang} ${mode}`);
+          } finally {
+            await page.close();
+          }
+        }
+      }
+    }
+  }
+});
 
 test('the executive view fits 390, 1280 and 1600 px in both themes and both languages with every label inside its drawing', async () => {
   for (const width of [390, 1280, 1600]) {

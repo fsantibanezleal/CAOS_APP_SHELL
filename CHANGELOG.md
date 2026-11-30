@@ -1,3 +1,14 @@
+## [0.26.004] - 2026-11-30
+
+### Fixed
+
+- Executive causes can declare an unquantified contribution with `weight: null` and a bilingual evidence note. The view shows "Not quantified" or "Sin cuantificar" without a percentage or bar. Known numeric contributions retain their validation and rendering. This fixes the mining learning book's inability to describe documented causes without inventing causal shares (issue #241, SHD-089 to SHD-092).
+- Executive schema, TypeScript validation and measured gate use contract 2.1.0. Evidence notes require one sentence of eight to thirty words in each language; optional notes on numeric rows also render and pass the same writing checks.
+
+### Adoption
+
+- Existing numeric executive documents remain valid. Products with unmeasured shares can use the new null state and must provide its evidence note. Pin 0.26.4 exactly and run the complete installed-package gate before adoption.
+
 ## [0.26.003] - 2026-11-22
 
 ### Changed

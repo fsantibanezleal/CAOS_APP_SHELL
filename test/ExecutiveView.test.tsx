@@ -45,7 +45,7 @@ test('the landing block shows the title, the key statement and two or three head
 test('the five sections are five sub-tabs, the first selected, each opening with its key message and holding no rubric label or question', () => {
   for (const lang of ['en', 'es'] as const) {
     const first = render(fixture, lang);
-    assert.match(first, /data-executive-view="" data-executive-schema="2\.0\.0" data-executive-valid="true"/);
+    assert.match(first, /data-executive-view="" data-executive-schema="2\.1\.0" data-executive-valid="true"/);
     const list = first.slice(at(first, 'role="tablist"'), at(first, 'class="subtabpanels"'));
     const tabs = [...list.matchAll(/<button[^>]*role="tab"[^>]*>(.*?)<\/button>/g)];
     assert.equal(tabs.length, 5, `${lang}: five sub-tabs`);

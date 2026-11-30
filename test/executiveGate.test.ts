@@ -24,7 +24,7 @@ const CITES: Record<number, string[]> = { 1: ['#exec-note-4'], 2: ['#exec-note-5
 function state(n: number, lang: Lang, edit: (f: any) => void = () => undefined) {
   const f: any = {
     count: 1,
-    schema: '2.0.0',
+    schema: '2.1.0',
     valid: 'true',
     errors: '',
     inOpenView: true,
@@ -238,5 +238,14 @@ test('invalid data in the page ends the check with the reason of the validator',
   assert.ok(has(msgs([], 'en'), /no ExecutiveView/));
   assert.ok(has(msgs([{ count: 0 }], 'en'), /no ExecutiveView/));
   const old = msgs(walk('es', (n, f) => (f.schema = '1.0.0')), 'es');
-  assert.ok(has(old, /the view declares schema "1\.0\.0", expected "2\.0\.0"/));
+  assert.ok(has(old, /the view declares schema "1\.0\.0", expected "2\.1\.0"/));
+});
+
+test('SHD-092: rendered cause notes fail the gate when too short or split across sentences', () => {
+  for (const lang of ['en', 'es'] as const) {
+    const check = (text: string) => msgs(walk(lang, (n, f) => n === 1 && f.fields.push({ path: 'pain.causes[0].weight_note', text, readable: true })), lang);
+    assert.ok(has(check('No evidence.'), /weight_note.*2 words/));
+    assert.ok(has(check('Published evidence does not quantify these relative causal contributions. More evidence is needed.'), /weight_note.*2 sentences; the limit is 1/));
+    assert.deepEqual(check('Published evidence does not quantify the relative contributions of these causes.'), []);
+  }
 });
