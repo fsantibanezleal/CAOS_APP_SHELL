@@ -25,6 +25,7 @@ const UI = {
   cost: { en: 'Cost', es: 'Costo' },
   measure: { en: 'Measured by', es: 'Se mide por' },
   causes: { en: 'Where it comes from', es: 'De dónde viene' },
+  unquantified: { en: 'Not quantified', es: 'Sin cuantificar' },
   setting: { en: 'Setting', es: 'Entorno' },
   forces: { en: 'What keeps it going', es: 'Qué lo mantiene' },
   evidence: { en: 'Rules and figures', es: 'Reglas y cifras' },
@@ -340,13 +341,15 @@ export function ExecutiveViewBody({ data, base = '/', lang: forced, open = 1, on
       <h3 className="caos-exec-sub">{t(UI.causes, lang)}</h3>
       <ul className="caos-exec-causes">
         {d.pain.causes.map((c, i) => (
-          <li key={i} className="caos-exec-cause" data-exec-item="pain.causes" data-exec-weight={c.weight}>
+          <li key={i} className="caos-exec-cause" data-exec-item="pain.causes" data-exec-weight={c.weight ?? 'unquantified'}>
             <div className="caos-exec-cause-head">
-              {field(`pain.causes[${i}].cause`, c.cause)} <strong className="caos-exec-value">{c.weight}%</strong>
+              {field(`pain.causes[${i}].cause`, c.cause)}
+              <strong className="caos-exec-value">{c.weight === null ? t(UI.unquantified, lang) : `${c.weight}%`}</strong>
             </div>
-            <div className="caos-exec-bar" aria-hidden="true">
+            {c.weight !== null && <div className="caos-exec-bar" aria-hidden="true">
               <span style={{ width: `${c.weight}%` }} />
-            </div>
+            </div>}
+            {c.weight_note && <p>{field(`pain.causes[${i}].weight_note`, c.weight_note)}</p>}
           </li>
         ))}
       </ul>

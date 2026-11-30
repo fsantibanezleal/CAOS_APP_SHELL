@@ -8,7 +8,7 @@ import schema from './executive.schema.json';
  * the rendered page; a unit test keeps them equal.
  */
 
-export const EXECUTIVE_SCHEMA_VERSION = '2.0.0';
+export const EXECUTIVE_SCHEMA_VERSION = '2.1.0';
 
 export interface BiTextValue {
   en: string;
@@ -109,7 +109,7 @@ export interface ExecutiveData {
     paragraphs: BiTextValue[];
     bearers: Array<{ who: BiTextValue; cost: BiTextValue; measure: BiTextValue }>;
     figures: ExecutiveFigure[];
-    causes: Array<{ cause: BiTextValue; weight: number }>;
+    causes: Array<{ cause: BiTextValue; weight: number | null; weight_note?: BiTextValue }>;
   };
   context: {
     key_message: BiTextValue;
@@ -266,7 +266,10 @@ export function executiveTextFields(d: ExecutiveData): TextField[] {
     add(`pain.bearers[${i}].measure`, b.measure);
   });
   pain.figures.forEach((f, i) => figure(`pain.figures[${i}]`, f));
-  pain.causes.forEach((c, i) => add(`pain.causes[${i}].cause`, c.cause));
+  pain.causes.forEach((c, i) => {
+    add(`pain.causes[${i}].cause`, c.cause);
+    if (c.weight_note) add(`pain.causes[${i}].weight_note`, c.weight_note, 1, 8);
+  });
   add('context.key_message', context.key_message, 1);
   context.paragraphs.forEach((p, i) => add(`context.paragraphs[${i}]`, p, undefined, EXEC_LIMITS.minParagraphWords));
   add('context.setting', context.setting);
@@ -395,8 +398,14 @@ export function validateExecutive(data: unknown): ExecutiveProblem[] {
     }
   });
 
-  // the causes are non-overlapping branches weighted by size: the weights cannot add to more than the whole
-  const total = d.pain.causes.reduce((sum, c) => sum + c.weight, 0);
+  // Missing quantification is explicit, never a fabricated zero. The schema's conditional requirement is
+  // mirrored here because the lightweight interpreter delegates conditional semantic rules to this layer.
+  d.pain.causes.forEach((cause, i) => {
+    if (cause.weight === null && !cause.weight_note) {
+      out.push({ path: `pain.causes[${i}].weight_note`, message: 'an unquantified cause requires a bilingual explanation of the missing quantification' });
+    }
+  });
+  const total = d.pain.causes.reduce((sum, c) => sum + (c.weight ?? 0), 0);
   if (total > 100) out.push({ path: 'pain.causes', message: `the weights add to ${total} percent; non-overlapping causes add to at most 100` });
 
   // each action has an owner that is a role of the current situation

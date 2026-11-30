@@ -142,8 +142,18 @@ const DOM_PLANT: Record<string, Record<'en' | 'es', string>> = {
 };
 
 const clip = (list: any[], n: number) => list.splice(n);
+const unquantified = (d: any) => d.pain.causes.forEach((cause: any) => {
+  cause.weight = null;
+  cause.weight_note = {
+    en: 'Published evidence does not quantify the relative contributions of these causes.',
+    es: 'La evidencia publicada no cuantifica las contribuciones relativas de estas causas.',
+  };
+});
 /** The data file of the fixture, with the defect of a data plant (the page then shows the validator's reason, or the gate catches the rule). */
 const DATA_PLANT: Record<string, (d: any) => void> = {
+  'legit-unquantified-shares': unquantified,
+  'legit-unquantified-mixed': (d) => { unquantified(d); d.pain.causes[0].weight = 35; },
+  'exec-unquantified-no-note': (d) => { unquantified(d); delete d.pain.causes[0].weight_note; },
   'exec-invalid-data': (d) => {
     delete d.title;
     d.tagline = 'an extra field';
@@ -227,7 +237,7 @@ function ExecutiveFixture({ lang, plant }: { lang: Lang; plant: string }) {
   if (plant === 'exec-sections-stacked') {
     // the sections stacked in one scroll, the way shell 0.12.0 showed them: they are not sub-tabs
     return (
-      <div className="caos-exec" data-executive-view="" data-executive-schema="2.0.0" data-executive-valid="true">
+      <div className="caos-exec" data-executive-view="" data-executive-schema="2.1.0" data-executive-valid="true">
         {[1, 2, 3, 4, 5].map((n) => (
           <section key={n} className="caos-exec-section" data-exec-section={n} aria-label={pick(SECTION_TITLES[n - 1], lang)}>
             <p className="caos-exec-key" data-exec-key-message="">
