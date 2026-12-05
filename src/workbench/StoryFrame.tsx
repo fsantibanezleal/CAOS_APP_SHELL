@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useShellLang } from '../lib/lang';
 import { type BiText, pick } from '../lib/text';
@@ -22,7 +22,9 @@ export interface StoryFrameProps {
   activeId: string;
   onStepChange: (id: string) => void;
   onExit?: () => void;
-  labels?: Partial<{ steps: BiText; previous: BiText; next: BiText; play: BiText; pause: BiText; exit: BiText }>;
+  labels?: Partial<{ steps: BiText; previous: BiText; next: BiText; play: BiText; pause: BiText; exit: BiText; openPanel: BiText; closePanel: BiText; panel: BiText; panelExpandedNote: BiText }>;
+  /** The default docks evidence beside the drawing. Disclosure starts closed on desktop; mobile keeps evidence below the stage. */
+  panelLayout?: 'docked' | 'disclosure';
   autoAdvanceMs?: number;
   mobileStageMinHeight?: number;
   className?: string;
@@ -35,13 +37,17 @@ const DEFAULT_LABELS = {
   play: { en: 'Play story', es: 'Reproducir historia' },
   pause: { en: 'Pause story', es: 'Pausar historia' },
   exit: { en: 'Return to exploration', es: 'Volver a explorar' },
+  openPanel: { en: 'Show evidence', es: 'Mostrar evidencia' },
+  closePanel: { en: 'Close evidence', es: 'Cerrar evidencia' },
+  panel: { en: 'Recorded evidence', es: 'Evidencia registrada' },
+  panelExpandedNote: { en: 'Evidence expanded; drawing space is reduced.', es: 'Evidencia ampliada; se reduce el espacio del dibujo.' },
 } as const;
 
 /**
  * A guided 3 to 6 step story over the same state as a product App. The product owns each step's real view and panel;
  * the shell owns the stepper, deep links, keyboard behavior, pause-on-interaction, and semantic structure (ADR-0082).
  */
-export function StoryFrame({ steps, activeId, onStepChange, onExit, labels = {}, autoAdvanceMs = 5000, mobileStageMinHeight = 300, className }: StoryFrameProps) {
+export function StoryFrame({ steps, activeId, onStepChange, onExit, labels = {}, panelLayout = 'docked', autoAdvanceMs = 5000, mobileStageMinHeight = 300, className }: StoryFrameProps) {
   if (!Number.isInteger(mobileStageMinHeight) || mobileStageMinHeight < 300 || mobileStageMinHeight > 900) {
     throw new RangeError("StoryFrame mobileStageMinHeight must be an integer from 300 through 900 CSS pixels");
   }
@@ -51,6 +57,44 @@ export function StoryFrame({ steps, activeId, onStepChange, onExit, labels = {},
   const active = steps[activeIndex];
   const copy = useMemo(() => ({ ...DEFAULT_LABELS, ...labels }), [labels]);
   const stepper = useRef<HTMLElement | null>(null);
+  const panelId = useId();
+  const panelRef = useRef<HTMLElement | null>(null);
+  const panelToggleRef = useRef<HTMLButtonElement | null>(null);
+  const pendingFocus = useRef<'panel' | 'trigger' | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 760px)').matches);
+  const disclosure = panelLayout === 'disclosure';
+  const desktopDisclosure = disclosure && !narrow;
+  const panelVisible = !desktopDisclosure || panelOpen;
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return undefined;
+    const media = window.matchMedia('(max-width: 760px)');
+    const changed = () => {
+      if (!media.matches && !panelOpen && panelRef.current?.contains(document.activeElement)) pendingFocus.current = 'trigger';
+      setNarrow(media.matches);
+    };
+    changed();
+    media.addEventListener('change', changed);
+    return () => media.removeEventListener('change', changed);
+  }, [panelOpen]);
+
+  useLayoutEffect(() => {
+    if (pendingFocus.current === 'panel' && panelVisible) {
+      const target = panelRef.current?.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"]');
+      (target ?? panelRef.current)?.focus();
+      pendingFocus.current = null;
+    } else if (pendingFocus.current === 'trigger' && desktopDisclosure) {
+      panelToggleRef.current?.focus();
+      pendingFocus.current = null;
+    }
+  }, [panelOpen, panelVisible, desktopDisclosure]);
+
+  function showPanel(open: boolean) {
+    setPlaying(false);
+    pendingFocus.current = open ? 'panel' : 'trigger';
+    setPanelOpen(open);
+  }
 
   // The step row scrolls on x when its steps do not fit (a phone shows each verb whole, review m4 of 0.23.2): the active
   // step is brought inside the row whenever it changes, by keyboard, autoplay or a deep link. Only the row scrolls.
@@ -93,7 +137,13 @@ export function StoryFrame({ steps, activeId, onStepChange, onExit, labels = {},
 
   if (!active) return null;
   return (
-    <section className={['caos-story', 'page-body', 'wide', className].filter(Boolean).join(' ')} style={{ '--caos-story-stage-minimum': `${mobileStageMinHeight}px` } as CSSProperties} data-story="" data-story-step={active.id} data-step-accent={active.accent} aria-label={pick(copy.steps, lang)} tabIndex={0} onKeyDown={onKeyDown}>
+    <section className={['caos-story', 'page-body', 'wide', className].filter(Boolean).join(' ')} style={{ '--caos-story-stage-minimum': `${mobileStageMinHeight}px` } as CSSProperties} data-story="" data-story-step={active.id} data-step-accent={active.accent} data-story-panel-layout={disclosure ? 'disclosure' : undefined} data-story-panel-open={disclosure ? panelOpen : undefined} aria-label={pick(copy.steps, lang)} tabIndex={0} onKeyDown={onKeyDown} onKeyDownCapture={event => {
+      if (event.key === 'Escape' && desktopDisclosure && panelOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        showPanel(false);
+      }
+    }}>
       <header className="caos-story-header">
         <div className="caos-story-heading">
           <span className="caos-story-verb">{active.number.toString().padStart(2, '0')} · {pick(active.verb, lang)}</span>
@@ -107,6 +157,7 @@ export function StoryFrame({ steps, activeId, onStepChange, onExit, labels = {},
             <button type="button" onClick={() => move(1)} disabled={activeIndex === steps.length - 1}>{pick(copy.next, lang)}</button>
           </div>
           {onExit && <button type="button" className="caos-story-exit" onClick={() => { setPlaying(false); onExit(); }}>{pick(copy.exit, lang)}</button>}
+          {desktopDisclosure && <button ref={panelToggleRef} type="button" data-story-panel-toggle="" aria-controls={panelId} aria-expanded={panelOpen} onClick={() => showPanel(!panelOpen)}>{pick(panelOpen ? copy.closePanel : copy.openPanel, lang)}</button>}
         </div>
       </header>
       <nav ref={stepper} className="caos-story-stepper" role="tablist" aria-label={pick(copy.steps, lang)}>
@@ -118,7 +169,10 @@ export function StoryFrame({ steps, activeId, onStepChange, onExit, labels = {},
       </nav>
       <div key={active.id} className="caos-story-layout" data-stage-layout="" data-story-transition={active.id}>
         <section className="caos-story-stage" data-stage="" data-drawn="1" aria-label={pick(active.verb, lang)} onPointerDown={() => setPlaying(false)} onKeyDownCapture={(event) => { if (event.target !== event.currentTarget) setPlaying(false); }}>{active.stage}</section>
-        <aside className="caos-story-panel" data-stage-panel="" aria-label={pick(active.verb, lang)} onPointerDown={() => setPlaying(false)} onKeyDownCapture={(event) => { if (event.target !== event.currentTarget) setPlaying(false); }}>{active.panel}</aside>
+        <aside ref={panelRef} id={disclosure ? panelId : undefined} className="caos-story-panel" data-stage-panel="" data-story-panel-state={desktopDisclosure && panelOpen ? 'expanded' : undefined} aria-label={pick(disclosure ? copy.panel : active.verb, lang)} tabIndex={disclosure ? -1 : undefined} hidden={!panelVisible} onPointerDown={() => setPlaying(false)} onKeyDownCapture={(event) => { if (event.target !== event.currentTarget) setPlaying(false); }}>
+          {disclosure && <><div data-story-panel-actions=""><strong>{pick(copy.panel, lang)}</strong>{desktopDisclosure && <button type="button" data-story-panel-close="" onClick={() => showPanel(false)}>{pick(copy.closePanel, lang)}</button>}</div>{desktopDisclosure && panelOpen && <p data-story-panel-note="">{pick(copy.panelExpandedNote, lang)}</p>}</>}
+          {active.panel}
+        </aside>
       </div>
     </section>
   );

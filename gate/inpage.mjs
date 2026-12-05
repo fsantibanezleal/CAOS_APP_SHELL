@@ -1593,6 +1593,24 @@ export function installLib() {
     };
   };
 
+  /** Largest actual subject viewport, excluding annotations and letterboxed SVG margins. */
+  G.storyDrawing = () => {
+    const stage=document.querySelector('[data-story] [data-stage]');
+    const candidates=[...(stage?.querySelectorAll('svg,canvas')??[])].filter(el=>visible(el)&&!el.closest('.caos-callout-layer'));
+    const entries=candidates.map(element=>{
+      const outer=element.getBoundingClientRect();let left=outer.left,top=outer.top,right=outer.right,bottom=outer.bottom;
+      if(element instanceof SVGSVGElement&&element.viewBox.baseVal.width>0&&element.viewBox.baseVal.height>0){
+        const vb=element.viewBox.baseVal,matrix=element.getScreenCTM();
+        if(!matrix||![matrix.a,matrix.b,matrix.c,matrix.d,matrix.e,matrix.f].every(Number.isFinite))return null;
+        const points=[[vb.x,vb.y],[vb.x+vb.width,vb.y],[vb.x,vb.y+vb.height],[vb.x+vb.width,vb.y+vb.height]].map(([x,y])=>({x:matrix.a*x+matrix.c*y+matrix.e,y:matrix.b*x+matrix.d*y+matrix.f}));
+        left=Math.max(left,Math.min(...points.map(p=>p.x)));right=Math.min(right,Math.max(...points.map(p=>p.x)));
+        top=Math.max(top,Math.min(...points.map(p=>p.y)));bottom=Math.min(bottom,Math.max(...points.map(p=>p.y)));
+      }
+      return {element,box:{left,top,right,bottom,width:Math.max(0,right-left),height:Math.max(0,bottom-top)}};
+    }).filter(Boolean);
+    return entries.sort((a,b)=>b.box.width*b.box.height-a.box.width*a.box.height)[0]??null;
+  };
+
   /** ADR-0082 showcase story, its docked stage/panel and the rendered geometry of its anchored callouts (G21). */
   G.showcaseFacts = () => {
     const story = document.querySelector('[data-story]');
@@ -1603,6 +1621,11 @@ export function installLib() {
     };
     const stage = story?.querySelector('[data-stage]');
     const layout = story?.querySelector('[data-stage-layout]');
+    const panel = story?.querySelector('[data-stage-panel]');
+    const toggles = [...(story?.querySelectorAll('[data-story-panel-toggle]') ?? [])];
+    const toggle = toggles[0];
+    // A callout leader SVG is an annotation layer, never the product's subject drawing.
+    const drawing = G.storyDrawing();
     const callouts = [...(stage?.querySelectorAll('[data-caos-callout]') ?? [])].filter(visible).map((element) => ({
       id: element.getAttribute('data-caos-callout'), value: element.getAttribute('data-callout-value'), unit: element.getAttribute('data-callout-unit'),
       state: element.getAttribute('data-callout-state'), source: element.getAttribute('data-callout-source'),
@@ -1625,7 +1648,14 @@ export function installLib() {
       cursorInputs,
       headline: headline?.textContent?.trim() ?? '',
       stage: box(stage),
-      panel: box(story?.querySelector('[data-stage-panel]')),
+      panel: box(panel),
+      panelId: panel?.id ?? null,
+      panelLayout: story?.getAttribute('data-story-panel-layout') ?? 'docked',
+      panelHidden: panel?.hidden ?? null,
+      panelVisible: Boolean(panel && visible(panel)),
+      panelExpandedNote: (() => { const note=story?.querySelector('[data-story-panel-note]');return note && visible(note) ? note.textContent?.trim() : ''; })(),
+      panelToggle: toggle ? { count:toggles.length, tag:toggle.tagName, visible:visible(toggle), name:(toggle.getAttribute('aria-label') ?? toggle.textContent ?? '').trim(), disabled:Boolean(toggle.disabled), controls:toggle.getAttribute('aria-controls'), expanded:toggle.getAttribute('aria-expanded') } : null,
+      drawing: drawing?.box ?? null,
       layout: box(layout),
       calls: callouts,
       headlineWords: (headline?.textContent?.trim() ?? '').split(/\s+/).filter(Boolean).length,

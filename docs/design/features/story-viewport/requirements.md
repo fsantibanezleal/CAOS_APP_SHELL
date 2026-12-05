@@ -1,0 +1,21 @@
+# Requirements: story viewport disclosure
+
+Status: live
+
+This optional shared layout answers the measured story viewport gap. Existing consumers keep the docked default. The product's desktop requirement concerns its actual renderer, so shell harness geometry and packed-product geometry are separate gates.
+
+| ID | Requirement | Gate |
+|---|---|---|
+| SHW-071 | WHEN panelLayout is omitted, THE StoryFrame SHALL retain its docked panel and current deep-link, mobile and playback behavior. WHERE panelLayout is disclosure, THE StoryFrame SHALL expose an initially closed desktop evidence panel with a named aria-expanded control. | `test/storyViewport.test.tsx::story disclosure is explicit and the docked default is unchanged`, `test/storyViewportEs.test.tsx::Spanish story disclosure exposes localized defaults and caller labels` |
+| SHW-072 | WITH the disclosure closed, THE StoryFrame SHALL leave at least 80 percent of a 1280 by 800 or 1600 by 900 viewport to the actual full-size harness drawing, across five steps, both themes and languages, without covering or truncating the headline, summary or controls. | `e2e/story-viewport.test.ts::disclosure gives the actual drawing eighty percent across desktop states` |
+| SHW-073 | WHEN the evidence opens or closes, THE StoryFrame SHALL preserve the mounted stage and panel state, focus the evidence on opening, return focus to its trigger on closing, pause playback, and let Escape close evidence before an enclosing mode handles it. | `e2e/story-viewport.test.ts::evidence disclosure preserves mounted state and owns its Escape` |
+| SHW-074 | WHILE desktop evidence is closed, THE StoryFrame SHALL exclude its controls from keyboard focus and the accessibility tree. AT a 390 by 844 viewport, THE evidence SHALL follow the readable stage in normal flow and remain available without a desktop disclosure. | `e2e/story-viewport.test.ts::mobile evidence remains readable and closed desktop evidence is not focusable` |
+| SHW-075 | THROUGH disclosure, resize, language changes and reduced motion, THE StoryFrame SHALL retain step navigation, reciprocal linked selection and cursor, pause-on-reader-input and exit behavior. | `e2e/story-viewport.test.ts::evidence disclosure preserves mounted state and owns its Escape` |
+| SHW-076 | WHILE desktop evidence is expanded, THE StoryFrame SHALL visibly state that the drawing has less room, dock the panel beside the drawing, and keep it clear of the subject; the expanded layout SHALL be measured separately from the closed eighty-percent profile. | `e2e/story-viewport.test.ts::disclosure gives the actual drawing eighty percent across desktop states` |
+
+
+| SHW-077 | FOR a disclosure story, THE measured gate SHALL require a real operable disclosure, measure the actual SVG/canvas at eighty percent while closed, and open evidence by its real control before checking reciprocal links; a large wrapper with a small drawing or an invalid disclosure SHALL fail. Legacy docked checks SHALL retain their existing behavior. | `e2e/story-viewport-gate.test.ts::G21 facts distinguish actual drawing and validate real disclosure controls` |
+
+| SHR-005 | THE local candidate packer SHALL require a prerelease version and frozen source hashes, build with the installed tsup directly, regenerate reserved classes only in its external staging directory, and override only staged version/private and staged VERSION; shared manifests SHALL remain byte-identical. | `test/packCandidate.test.ts::candidate packaging stdlib tests enforce safe deterministic local payloads` |
+| SHR-006 | THE candidate packer SHALL refuse traversal, links, duplicate paths, unsafe package inputs and output inside a checkout; its tar and gzip metadata SHALL be deterministic with zero timestamps. | `test/packCandidate.test.ts::candidate packaging stdlib tests enforce safe deterministic local payloads` |
+| SHR-007 | THE candidate receipt SHALL mark private/unreleased status, record relative file hashes and source Git HEAD, and accompany a clean-baseline source archive plus the scoped patch/source overlay, excluding unrelated dirty files. | `test/packCandidate.test.ts::candidate packaging stdlib tests enforce safe deterministic local payloads` |

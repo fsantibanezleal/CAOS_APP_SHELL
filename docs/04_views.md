@@ -298,6 +298,20 @@ When a story's complete interactive drawing needs more room on a phone, set `mob
 The stage grows to that minimum and the evidence panel remains below it in normal page flow; omitted, the minimum is
 300 px. The option sizes the shared frame without changing the product's callouts or drawing.
 
+For a desktop story whose drawing needs most of the viewport, opt into `panelLayout="disclosure"`. The default remains
+`"docked"`. Disclosure starts with evidence closed on desktop, uses compact shared chrome and keeps both the drawing
+and evidence mounted. The `Show evidence` / `Mostrar evidencia` button opens a docked evidence column, pauses the
+story and moves focus into it. Its close button or Escape closes the evidence and returns focus to the disclosure
+button. Escape is handled before an enclosing mode. Closed evidence is natively hidden and has no keyboard or
+accessibility-tree targets. On a phone the readable evidence follows the stage and is always available.
+
+`labels` optionally overrides `openPanel`, `closePanel`, `panel` and `panelExpandedNote` with bilingual strings.
+Expanded evidence explicitly states that drawing space is reduced; measure that state separately from the closed
+profile. The shell's full-size harness drawing is checked at80percent, while each product must also measure its own
+actual SVG/canvas, callouts and mounted scientific state against the installed candidate. See the
+[story viewport contract](design/features/story-viewport/requirements.md). This API is a local source candidate until
+its versioned distribution is admitted or released; no registry release is implied by this reference.
+
 `SceneCallouts` takes bilingual eyebrow, unit and optional source text, a formatted value, a semantic state, and a
 normalized scene anchor for each item. Its deterministic layout measures the stage, places callouts with leader lines,
 and supports a reserved header band when a diagram must remain clear. The product reprojects anchors as its camera or

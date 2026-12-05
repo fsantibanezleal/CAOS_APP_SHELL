@@ -81,6 +81,39 @@ const WIDE_FONT = ':root, :root[data-theme] { --font-sans: Verdana, "DejaVu Sans
 export const G21_P05_INTERVAL_MS = 1000 / 30 + 1;
 const RATE_LIMIT = 5; // frames or mutations per second at rest above which a loop is reported (G8)
 
+/** G21's opt-in disclosure contract. Legacy docked stories keep their existing composition check. */
+export function storyDisclosureFailures(f, { requireClosed = true, viewportMinWidth = 1280 } = {}) {
+  if (f.panelLayout !== 'disclosure') return [];
+  if (f.viewport?.width <= 760) return f.panelVisible ? [] : ['mobile story evidence must remain visible after the stage'];
+  const out=[],control=f.panelToggle;
+  if (!control || control.count !== 1 || control.tag !== 'BUTTON' || !control.visible || control.disabled || !control.name)
+    out.push('story disclosure needs one visible named operable button');
+  if (!f.panelId || control?.controls !== f.panelId) out.push('story disclosure button is invalid unless it controls its evidence panel through aria-controls');
+  if (control?.expanded === 'false' && (f.panelHidden !== true || f.panelVisible)) out.push('closed story evidence must be natively hidden and outside keyboard focus');
+  else if (control?.expanded === 'true' && (f.panelHidden !== false || !f.panelVisible || !f.panelExpandedNote)) out.push('expanded story evidence must be visible with its reduced-drawing notice');
+  else if (!['true','false'].includes(control?.expanded)) out.push('story disclosure must report its expanded state');
+  if (requireClosed && control?.expanded !== 'false') out.push('desktop story evidence must begin closed for its drawing measurement');
+  if (requireClosed && f.viewport?.width >= viewportMinWidth) {
+    const share=f.drawing ? f.drawing.width*f.drawing.height/(f.viewport.width*f.viewport.height) : 0;
+    if (share < .8) out.push(`story actual drawing covers ${(share*100).toFixed(1)}% of the viewport (floor 80%, disclosure profile)`);
+  }
+  return out;
+}
+
+/** Operate the real reader control before inspecting evidence. Never dispatch clicks onto hidden panel controls. */
+export async function setStoryEvidenceOpen(page, open) {
+  const facts=await page.evaluate(()=>window.__caosGate.showcaseFacts());
+  if(facts.panelLayout!=='disclosure'||facts.viewport.width<=760)return false;
+  const problems=storyDisclosureFailures(facts,{requireClosed:false});if(problems.length)throw Error(problems.join('; '));
+  if(facts.panelToggle.expanded===String(open))return true;
+  const stage=await page.locator('[data-story] [data-stage]').first().elementHandle();
+  const drawing=await page.evaluateHandle(()=>window.__caosGate.storyDrawing()?.element);
+  await page.locator('[data-story-panel-toggle]').click({timeout:3000});
+  await page.waitForFunction(expected=>{const f=window.__caosGate.showcaseFacts();return f.panelToggle?.expanded===String(expected)&&f.panelVisible===expected&&f.panelHidden===!expected;},open,{timeout:1500}).catch(()=>{throw Error(`story disclosure did not ${open?'open':'close'} through its real button`);});
+  if(!await stage?.evaluate(el=>el.isConnected)||!await drawing.evaluate(el=>Boolean(el?.isConnected)))throw Error('story disclosure remounted the scientific stage or drawing');
+  return true;
+}
+
 async function loadKeys() {
   try {
     return await import(new URL('../dist/keys.js', import.meta.url).href);
@@ -432,6 +465,7 @@ export async function runGate(o) {
         // and language of the gate matrix (known defect 59, 0.24.0): a card grows with its text, so a layout that holds at
         // 1280 in English can overlap on a phone or in Spanish.
         const calloutChecks = async (page, at, f) => {
+          for (const problem of storyDisclosureFailures(f,{viewportMinWidth:opt.viewportMinWidth})) fail('G21',at,problem);
           for (const call of f.calls) {
             if (!call.value?.trim() || !call.unit?.trim()) fail('G21', at, `callout ${call.id} has no value or unit`);
             if (!STATES.includes(call.state)) fail('G21', at, `callout ${call.id} has no recognised semantic state`);
@@ -474,7 +508,7 @@ export async function runGate(o) {
           if (!f.headline || !/\d/.test(f.headline)) fail('G21', at, `step headline does not state a numeric finding ("${f.headline}")`);
           if (f.headlineWords > 12) fail('G21', at, `finding headline has ${f.headlineWords} words; ADR-0082 caps it at 12`);
           if (!f.stage || !f.panel || !f.layout) fail('G21', at, 'story needs one visible stage and one docked panel');
-          if (f.layout && w >= opt.viewportMinWidth) {
+          if (f.panelLayout !== 'disclosure' && f.layout && w >= opt.viewportMinWidth) {
             const share = (f.layout.width * f.layout.height) / (w * h);
             if (share < 0.8) fail('G21', at, `story stage and docked panel cover ${(100 * share).toFixed(1)}% of the viewport (floor 80%, ADR-0082)`);
           }
@@ -527,6 +561,8 @@ export async function runGate(o) {
           await page.waitForFunction((step) => window.__caosGate.showcaseFacts().step === step, first.step, { timeout: 3000 }).catch(() => undefined);
           const homeFacts = await page.evaluate(() => window.__caosGate.showcaseFacts());
           if (homeFacts.step !== first.step) fail('G21', { route: first.route, mode }, 'Home key does not return the story to its first step');
+          const disclosureMode=homeFacts.panelLayout==='disclosure';
+          if(disclosureMode)await setStoryEvidenceOpen(page,true).catch(e=>fail('G21',{route:first.route,mode},e.message));
           const sceneItem = page.locator('[data-story] [data-linked-view="scene"][data-linked-id]').first();
           const panelItem = (id) => page.locator(`[data-story] [data-linked-view="panel"][data-linked-id="${id}"]`).first();
           if (!(await sceneItem.count())) fail('G21', { route: first.route, mode }, 'story has no selectable linked scene objects');
@@ -535,10 +571,12 @@ export async function runGate(o) {
             const panelMatch = panelItem(id);
             if (!(await panelMatch.count())) fail('G21', { route: first.route, mode }, `scene object ${id} has no linked panel item`);
             else {
-              await sceneItem.evaluate((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })));
+              if(disclosureMode)await sceneItem.click({timeout:3000}).catch(e=>fail('G21',{route:first.route,mode},`linked scene object is not reachable: ${e.message}`));
+              else await sceneItem.evaluate((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })));
               await page.waitForFunction((target) => document.querySelector(`[data-linked-view="panel"][data-linked-id="${CSS.escape(target)}"][data-linked-selected="true"]`), id, { timeout: 2000 }).catch(() => undefined);
               if (await panelMatch.getAttribute('data-linked-selected') !== 'true') fail('G21', { route: first.route, mode }, `selecting scene object ${id} does not select the matching panel item`);
-              await panelMatch.evaluate((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })));
+              if(disclosureMode)await panelMatch.click({timeout:3000}).catch(e=>fail('G21',{route:first.route,mode},`linked evidence object is not reachable: ${e.message}`));
+              else await panelMatch.evaluate((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })));
               await page.waitForFunction((target) => document.querySelector(`[data-linked-view="scene"][data-linked-id="${CSS.escape(target)}"][data-linked-selected="true"]`), id, { timeout: 2000 }).catch(() => undefined);
               if (await sceneItem.getAttribute('data-linked-selected') !== 'true') fail('G21', { route: first.route, mode }, `selecting panel item ${id} does not highlight the matching scene object`);
             }
@@ -552,6 +590,7 @@ export async function runGate(o) {
             const value = cursorFacts.cursorInputs[0]?.value;
             if (!cursorFacts.cursors.length || cursorFacts.cursors.some((position) => position !== value)) fail('G21', { route: first.route, mode }, 'scrubbing does not move every linked-view marker to the same cursor');
           }
+          if(disclosureMode)await setStoryEvidenceOpen(page,false).catch(e=>fail('G21',{route:first.route,mode},e.message));
           const play = page.locator('[data-story] button[aria-pressed]').first();
           if (!(await play.count())) fail('G21', { route: first.route, mode }, 'story has no play/pause control with an observable state');
           else {

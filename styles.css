@@ -1008,6 +1008,18 @@ svg.lucide { flex: none; }
 .caos-story-stage { position: relative; isolation: isolate; min-width: 0; min-height: 360px; overflow: hidden; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
 .caos-story-stage > :not(.caos-callout-layer) { width: 100%; height: 100%; }
 .caos-story-panel { min-width: 0; min-height: 0; overflow: auto; padding: var(--space-3); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+/* Optional supported evidence disclosure. The stage and panel stay mounted; native hidden removes closed evidence from focus. */
+[data-story-panel-actions] { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+[data-story-panel-note] { color: var(--color-fg-subtle); font-size: var(--text-xs); }
+@media not all and (max-width: 760px) {
+  .caos-story[data-story-panel-layout="disclosure"] > .caos-story-header { gap: var(--space-2); padding-block-end: .25rem; }
+  .caos-story[data-story-panel-layout="disclosure"] .caos-story-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: .5rem; }
+  .caos-story[data-story-panel-layout="disclosure"] .caos-story-headline { font-size: 1rem; line-height: 1.2; }
+  .caos-story[data-story-panel-layout="disclosure"] .caos-story-heading > p { grid-column: 1 / -1; font-size: .8rem; line-height: 1.3; }
+  .caos-story[data-story-panel-layout="disclosure"] .caos-story-actions { flex: none; }
+  .caos-story[data-story-panel-layout="disclosure"] .caos-story-actions button { min-height: 28px; padding: .2rem .4rem; font-size: .75rem; }
+  .caos-story[data-story-panel-layout="disclosure"][data-story-panel-open="false"] > .caos-story-layout { grid-template-columns: minmax(0, 1fr); }
+}
 /* A route change first moves the instrument into view, then the docked evidence panel; the sequence is short and tied to the finding. */
 [data-story-transition] > .caos-story-stage { animation: caos-story-stage-enter 320ms cubic-bezier(.2,.72,.26,1) both; }
 [data-story-transition] > .caos-story-panel { animation: caos-story-panel-enter 240ms cubic-bezier(.2,.72,.26,1) 100ms both; }
