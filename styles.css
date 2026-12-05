@@ -213,7 +213,7 @@ code, kbd { font-family: var(--font-mono); }
 @media (max-width: 900px) {
   /* A phone or a tablet stacks the rail over the instrument and lets the document scroll: the viewport rule is
      measured at 1280x800 and above (ADR-0071 Verification). */
-  .app-shell.fixed.contain { height: auto; min-height: 100dvh; overflow: visible; }
+  .app-shell.fixed.contain:not(.immersive) { height: auto; min-height: 100dvh; overflow: visible; }
   /* Both forms of the rule above are released: the `:has()` form outranked a plain `> .page` and kept a document's
      `.page` a scroll container that never scrolls, so nothing in it could be sticky (G12, 0.8.0). */
   .app-shell.fixed.contain:not(.immersive) > .page, .app-shell.fixed.contain:not(.immersive) > .page:has(> .page-body:not(.caos-wb):not(.caos-surface)) { display: block; overflow: visible; }
