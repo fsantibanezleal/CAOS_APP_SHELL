@@ -1,3 +1,13 @@
+## [0.26.005] - 2026-12-05
+
+### Fixed
+
+- Contained immersive stories keep their stage inside tablet viewports above 760 px, even when the evidence panel contains more controls than fit. The panel scrolls independently instead of enlarging the drawing beyond the screen. Phone story flow and ordinary tablet document scrolling retain their existing behavior (issue #246, SHW-071).
+
+### Adoption
+
+- Pin 0.26.5 exactly and rerun the complete installed-package gate. Products using `contain` with `immersiveRoutes` receive the tablet containment correction without a local CSS override.
+
 ## [0.26.004] - 2026-11-30
 
 ### Fixed
