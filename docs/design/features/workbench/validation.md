@@ -1,5 +1,18 @@
 # Validation: workbench and showcase primitives
 
+## SHW-074 current callout measurements
+
+`e2e/scene-callouts-transient.test.ts` renders the shared component and stylesheet in Chromium at 390 × 844, dark
+Spanish. The fixture temporarily withholds native card observations while continuing to sample visible rectangles and
+leaders on animation frames. With the original renderer, replacement cards had two visible 79 × 46.80 px intersections,
+and removing a card recreated two 79 × 13.11 px intersections. Both layouts exposed the previous settled band.
+The regression checks measured visibility during replacement, locale and value changes, resizing, adding, reordering,
+removing and exchanging widths between full and partial rows. A genuinely missing card box keeps the overlays hidden,
+even if a disconnected observer delivery is replayed. Anchored callouts follow moving anchors, and visibility recovers
+for unchanged bands. A second browser check updates values every frame, replaces wrapped cards in one commit and
+changes the root font size without any React prop change. It checks both motion preferences and a font-driven exchange
+between full and partial rows. The revised renderer also passed separate native Chromium compositor captures.
+
 ## SHW-064 to SHW-066, SHC-104, SHC-105, SHN-010 and SHG-092 to SHG-094: eight open known defects and the G21 tolerance (0.26.0)
 
 Each row has a test that fails on 0.25.0 (the 0.25.0 source with the 0.26.0 tests, run in a copy of tag v0.25.000) for the reason the product found.

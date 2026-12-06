@@ -1,4 +1,5 @@
-import { useMemo, useState, useEffect, useRef, type CSSProperties } from 'react';
+import { useMemo, useState, useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 import { useShellLang } from '../lib/lang';
 import { type BiText, pick } from '../lib/text';
 
@@ -34,10 +35,11 @@ const STATE_LABELS: Record<CalloutState, { glyph: string; en: string; es: string
 const overlaps = (a: CalloutBox, b: CalloutBox) => a.left < b.left + b.width && a.left + a.width > b.left && a.top < b.top + b.height && a.top + a.height > b.top;
 const coversAnchor = (box: CalloutBox, x: number, y: number, clearance = 8) =>
   x >= box.left - clearance && x <= box.left + box.width + clearance && y >= box.top - clearance && y <= box.top + box.height + clearance;
+const anchoredWidth = (compact: boolean) => compact ? 142 : 184;
 
 /** Deterministic callout placement, exported so a product can test its scene geometry before rendering. */
 export function layoutSceneCallouts(items: SceneCalloutDef[], width: number, height: number, compact = false, heights?: CalloutHeights): CalloutBox[] {
-  const w = compact ? 142 : 184;
+  const w = anchoredWidth(compact);
   const nominal = compact ? 56 : 68;
   const margin = 8;
   const boxes: CalloutBox[] = [];
@@ -86,6 +88,10 @@ function* orders(n: number, prefix: number[] = []): Generator<number[]> {
  * taken instead, the anchor order winning every tie. The boxes are returned in anchor x order.
  */
 export function layoutCalloutHeader(items: SceneCalloutDef[], width: number, height: number, compact = false, heights?: CalloutHeights): CalloutBox[] {
+  return layoutHeader(items, width, height, compact, (id) => heights?.[id]);
+}
+
+function layoutHeader(items: SceneCalloutDef[], width: number, height: number, compact: boolean, heightAt: (id: string, width: number) => number | undefined): CalloutBox[] {
   const nominalW = compact ? 164 : 184, nominalH = compact ? 54 : 68, margin = 8, gap = compact ? 6 : 8;
   // a compact card may narrow to 140 px to keep two columns on a phone; below that, one column
   const minW = compact ? 140 : nominalW;
@@ -99,9 +105,9 @@ export function layoutCalloutHeader(items: SceneCalloutDef[], width: number, hei
       const row = slots.slice(start, start + columns);
       const cell = (width - margin * 2 - gap * (row.length - 1)) / row.length;
       const w = Math.max(0, Math.min(nominalW, cell));
-      const rowHeight = Math.max(...row.map((item) => heights?.[item.id] ?? nominalH));
-      row.forEach((item, column) => boxes.push({ id: item.id, left: margin + column * (cell + gap) + (cell - w) / 2, top, width: w, height: heights?.[item.id] ?? nominalH, anchorX: item.anchor.x * width, anchorY: item.anchor.y * height }));
-      top += rowHeight + gap;
+      const rowBoxes = row.map((item, column) => ({ id: item.id, left: margin + column * (cell + gap) + (cell - w) / 2, top, width: w, height: heightAt(item.id, w) ?? nominalH, anchorX: item.anchor.x * width, anchorY: item.anchor.y * height }));
+      boxes.push(...rowBoxes);
+      top += Math.max(...rowBoxes.map((box) => box.height)) + gap;
     }
     return boxes;
   };
@@ -120,6 +126,44 @@ export function layoutCalloutHeader(items: SceneCalloutDef[], width: number, hei
   return sorted.map((item) => at.get(item.id)!);
 }
 
+type CardSize = { height: number; width: number };
+type CardMeasurements = ReadonlyMap<string, readonly CardSize[]>;
+type Measurement = { generation: object; cards: CardMeasurements };
+const emptyMeasurements: CardMeasurements = new Map();
+const sameWidth = (a: number, b: number) => Math.abs(a - b) < 0.001;
+const measureAt = (cards: CardMeasurements, id: string, width: number) =>
+  cards?.get(id)?.find((size) => sameWidth(size.width, width))?.height;
+const assignedWidths = (boxes: CalloutBox[]) => JSON.stringify(boxes.map(({ id, width }) => [id, width]).sort());
+
+function readCardMeasurements(layer: HTMLDivElement, previous: CardMeasurements): CardMeasurements {
+  let next: Map<string, readonly CardSize[]> | undefined;
+  for (const card of layer.querySelectorAll<HTMLElement>(':scope > [data-caos-callout]')) {
+    const id = card.dataset.caosCallout!;
+    const style = getComputedStyle(card);
+    // Resolved CSS sizes preserve fractional layout pixels without applying a Story ancestor's transform.
+    const contentBox = style.boxSizing === 'content-box';
+    const borderWidth = contentBox ? parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth) +
+      parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) : 0;
+    const borderHeight = contentBox ? parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth) +
+      parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) : 0;
+    const width = parseFloat(card.style.width);
+    const measuredWidth = parseFloat(style.width) + borderWidth;
+    const height = parseFloat(style.height) + borderHeight;
+    const sizes = previous.get(id);
+    // Subpixel CSS layout may quantize a specified width slightly; never accept a different assigned width.
+    if (!(width > 0 && height > 0 && Math.abs(width - measuredWidth) < 0.032 && card.getClientRects().length)) {
+      if (sizes) { next ??= new Map(previous); next.delete(id); }
+      continue;
+    }
+    const same = sizes?.find((sample) => sameWidth(sample.width, width));
+    if (same && same.height === height) continue;
+    next ??= new Map(previous);
+    // A height change at the same width means cached heights at other widths may also have changed.
+    next.set(id, same ? [{ width, height }] : [...sizes ?? [], { width, height }]);
+  }
+  return next ?? previous;
+}
+
 /**
  * Overlay anchored value labels on a stage; normalized anchors are reprojected by the product as the camera moves.
  * The layer measures its cards and lays them out on their real heights. In the header placement it sets
@@ -128,14 +172,15 @@ export function layoutCalloutHeader(items: SceneCalloutDef[], width: number, hei
  * Since 0.26.0 the band is reported only for a settled layout (known defect 65): every card measured at the width it is
  * drawn with now (a height taken in an earlier layout, a 0 px stage or a card out of layout, is not used for the band), and
  * the layout unchanged for one frame. Until the first such layout the property is not set; after it, it holds the last
- * settled band until the next one, so a product that pads its drawing by it never sees a transient value.
+ * settled band until the next one, so a product that pads its drawing by it never sees a transient value. Cards and leaders
+ * stay hidden while their current content is being measured, even when a previously settled band is still reserved.
  */
 export function SceneCallouts({ items, className, placement = 'anchored', onLayout }: { items: SceneCalloutDef[]; className?: string; placement?: 'anchored' | 'header'; onLayout?: (info: { bandHeight: number }) => void }) {
   const lang = useShellLang();
   const host = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  // each card's measured border box: its height, and the width it was drawn with when it was measured
-  const [cards, setCards] = useState<Record<string, { height: number; width: number }>>({});
+  const [measurement, setMeasurement] = useState<Measurement | null>(null);
+  const [waitingForSlots, setWaitingForSlots] = useState<object | null>(null);
   const [band, setBand] = useState<number | null>(null);
   useEffect(() => {
     const node = host.current;
@@ -144,46 +189,82 @@ export function SceneCallouts({ items, className, placement = 'anchored', onLayo
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  const ids = items.map((item) => item.id).join('\u0000');
-  useEffect(() => {
-    const node = host.current;
-    if (!node) return;
-    setCards({});
-    // the border box, unaffected by the transforms of a story's stage transition; a card out of layout (0 px) is not measured
-    const observer = new ResizeObserver((entries) => setCards((previous) => {
-      let next = previous;
-      for (const entry of entries) {
-        const id = (entry.target as HTMLElement).dataset.caosCallout;
-        const height = entry.borderBoxSize?.[0]?.blockSize ?? (entry.target as HTMLElement).offsetHeight;
-        const width = entry.borderBoxSize?.[0]?.inlineSize ?? (entry.target as HTMLElement).offsetWidth;
-        const was = id === undefined ? undefined : previous[id];
-        if (id === undefined || !(height > 0) || !(width > 0) || (was && Math.abs(was.height - height) <= 0.25 && Math.abs(was.width - width) <= 0.25)) continue;
-        if (next === previous) next = { ...previous };
-        next[id] = { height, width };
-      }
-      return next;
-    }));
-    node.querySelectorAll<HTMLElement>('[data-caos-callout]').forEach((card) => observer.observe(card));
-    return () => observer.disconnect();
-  }, [ids, placement]);
-  const heights = useMemo(() => Object.fromEntries(Object.entries(cards).map(([id, c]) => [id, c.height])), [cards]);
   const compact = size.width < 640;
-  const boxes = useMemo(() => {
-    if (placement === 'anchored') return layoutSceneCallouts(items, size.width, size.height, compact, heights);
-    return layoutCalloutHeader(items, size.width, size.height, compact, heights);
-  }, [items, placement, size, compact, heights]);
+  const hasStageSize = size.width > 0 && size.height > 0;
+  // Anchors affect placement but not card content. Include the stage width so old sizes cannot accumulate across resizes.
+  const content = JSON.stringify([lang, placement, className, size.width, hasStageSize, items.map((item) =>
+    [item.id, pick(item.eyebrow, lang), item.value, pick(item.unit, lang), item.state, pick(item.source, lang), item.trend])]);
+  const generation = useMemo(() => ({ content }), [content]);
+  const cards = measurement?.generation === generation ? measurement.cards : emptyMeasurements;
+  const layoutFor = (measured: CardMeasurements) => {
+    const heightAt = (id: string, width: number) => measureAt(measured, id, width);
+    if (placement === 'header') return layoutHeader(items, size.width, size.height, compact, heightAt);
+    const width = anchoredWidth(compact);
+    const heights = Object.fromEntries(items.flatMap(({ id }) => {
+      const height = heightAt(id, width);
+      return height === undefined ? [] : [[id, height]];
+    }));
+    return layoutSceneCallouts(items, size.width, size.height, compact, heights);
+  };
+  const boxes = useMemo(() => layoutFor(cards), [items, placement, size, compact, cards]);
+  const widths = assignedWidths(boxes);
+  const committed = useRef({ generation, cards, widths, layoutFor });
+  useLayoutEffect(() => { committed.current = { generation, cards, widths, layoutFor }; });
+
+  // Finish React-driven content and slot changes before paint, even when the displayed value changes every frame.
+  useLayoutEffect(() => {
+    if (!host.current || !hasStageSize) return;
+    const next = readCardMeasurements(host.current, cards);
+    if (next !== cards) setMeasurement({ generation, cards: next });
+  }, [generation, widths, hasStageSize]);
+
+  useLayoutEffect(() => {
+    const node = host.current;
+    if (!node || !hasStageSize) return;
+    let active = true;
+    let frame: number | null = null;
+    const observer = new ResizeObserver(() => {
+      const current = committed.current;
+      if (!active || current.generation !== generation || frame !== null) return;
+      const next = readCardMeasurements(node, current.cards);
+      if (next === current.cards) return;
+      if (assignedWidths(current.layoutFor(next)) === current.widths) {
+        // External font/style changes can grow a card before paint. Updating positions does not resize observed boxes.
+        flushSync(() => setMeasurement({ generation, cards: next }));
+        return;
+      }
+      // If slot widths would change, hide first and apply them outside this observer delivery.
+      flushSync(() => setWaitingForSlots(generation));
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        if (!active || committed.current.generation !== generation) return;
+        const next = readCardMeasurements(node, committed.current.cards);
+        flushSync(() => {
+          setMeasurement({ generation, cards: next });
+          setWaitingForSlots(null);
+        });
+      });
+    });
+    node.querySelectorAll<HTMLElement>(':scope > [data-caos-callout]').forEach((card) => observer.observe(card, { box: 'border-box' }));
+    return () => {
+      active = false;
+      observer.disconnect();
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [generation, hasStageSize]);
   const nominalH = placement === 'anchored' ? (compact ? 56 : 68) : (compact ? 54 : 68);
   const bandHeight = placement === 'header' && boxes.length ? Math.max(...boxes.map((box) => box.top + box.height)) : 0;
-  // every card measured at the width it is laid out with now: a height from another layout is stale
-  const measured = boxes.length === items.length && boxes.every((box) => { const c = cards[box.id]; return c !== undefined && Math.abs(c.width - box.width) <= 0.5; });
+  // A partial header row can change a card's width when leader order changes. Keep both measured widths for this generation.
+  const ready = hasStageSize && waitingForSlots !== generation && boxes.every((box) => measureAt(cards, box.id, box.width) !== undefined);
   const layoutSignature = JSON.stringify([size.width, size.height, boxes.map(({ id, left, top, width, height }) => [id, left, top, width, height])]);
   const report = useRef(onLayout);
   report.current = onLayout;
   const reported = useRef<number | null>(null);
   // a layout that holds for one frame is settled: the band is set and reported once per real change
-  useEffect(() => {
-    if (placement !== 'header' || size.width <= 0 || !measured) return undefined;
+  useLayoutEffect(() => {
+    if (placement !== 'header' || !ready) return undefined;
     const frame = requestAnimationFrame(() => {
+      if (!host.current || readCardMeasurements(host.current, committed.current.cards) !== committed.current.cards) return;
       setBand(bandHeight);
       if (reported.current === null || Math.abs(reported.current - bandHeight) > 0.01) {
         reported.current = bandHeight;
@@ -191,9 +272,8 @@ export function SceneCallouts({ items, className, placement = 'anchored', onLayo
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [placement, size.width, measured, layoutSignature, bandHeight]);
-  // Keep the cards in layout for observation, but do not expose their placeholder geometry before the host is measured.
-  const ready = size.width > 0 && size.height > 0;
+  }, [placement, ready, layoutSignature, bandHeight]);
+  // Visibility leaves the cards in layout for observation, and the old band still reserves the drawing area.
   const style: CSSProperties = ready ? {} : { visibility: 'hidden' };
   if (placement === 'header' && band !== null) Object.assign(style, { '--caos-callout-band': `${band}px` });
   return <div ref={host} className={['caos-callout-layer', className].filter(Boolean).join(' ')} style={style} aria-label={lang === 'es' ? 'Valores fijados a los componentes' : 'Values anchored to components'} data-caos-callout-layer="" data-placement={placement}>

@@ -315,7 +315,9 @@ Since 0.26.0 the band is reported only for a settled layout: every card measured
 layout unchanged for one frame. A height measured in an earlier layout (a stage still 0 px wide when a story step mounts, a card
 out of layout) is never turned into a band, so `onLayout` fires once per real change and `--caos-callout-band` never shows a
 transient value; the property is unset until the first settled layout (read it with a fallback, `var(--caos-callout-band, 0px)`)
-and then holds the last settled band. A product that held the band itself until it stopped moving drops that hold. The card
+and then holds the last settled band. Current cards are measured at their assigned widths before paint when the content
+changes. Cards and leaders stay hidden while a current box is unavailable, and a previously settled band still reserves
+drawing space. Font and other card size changes are observed, and reduced motion disables callout layout transitions. The card
 draws its value on its own row under the eyebrow (the trend glyph keeps its column), so the eyebrow has the card's whole width
 and need not be shortened to fit beside the value.
 

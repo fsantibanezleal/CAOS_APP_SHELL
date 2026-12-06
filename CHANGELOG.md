@@ -1,3 +1,9 @@
+## Unreleased
+
+### Fixed
+
+- Scene callouts measure current content at its assigned widths before paint so replacements, live values and font reflows avoid visible row overlaps. A previous settled header band still reserves drawing space when a card has no measurable box. Callout layout transitions are disabled in reduced motion (issue #256, SHW-074).
+
 ## [0.26.004] - 2026-11-30
 
 ### Fixed
