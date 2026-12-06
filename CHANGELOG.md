@@ -1,3 +1,16 @@
+## [0.26.005] - 2026-12-06
+
+### Fixed
+
+- Contained immersive stories keep their stage inside tablet viewports above 760 px, even when the evidence panel contains more controls than fit. The panel scrolls independently instead of enlarging the drawing beyond the screen. Phone story flow and ordinary tablet document scrolling retain their existing behavior (issue #246, SHW-071).
+- Scene callout values and units wrap inside their measured cards at narrow widths, preserving complete quantities instead of an ellipsis. The measured header band follows the resulting card heights. G21 now refuses hidden, clipped or mismatched value/unit content even when its data attributes remain complete (issue #248, SHW-072).
+- Documentation and CSS comments reflect the intentional full-width DocPage behavior required by amended ADR-0017; the layout itself is unchanged.
+- Gate self-tests require an external scratch root and accept a validated scheduling cap for shared devices. Test coverage, matrix dimensions, assertions and timeouts are unchanged (issue #254, SHR-005).
+
+### Adoption
+
+- Pin 0.26.5 exactly and rerun the complete installed-package gate. Products using `contain` with `immersiveRoutes` receive the tablet containment correction without a local CSS override.
+
 ## [0.26.004] - 2026-11-30
 
 ### Fixed

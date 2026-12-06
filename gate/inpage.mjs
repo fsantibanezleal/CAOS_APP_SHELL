@@ -1605,6 +1605,20 @@ export function installLib() {
     const layout = story?.querySelector('[data-stage-layout]');
     const callouts = [...(stage?.querySelectorAll('[data-caos-callout]') ?? [])].filter(visible).map((element) => ({
       id: element.getAttribute('data-caos-callout'), value: element.getAttribute('data-callout-value'), unit: element.getAttribute('data-callout-unit'),
+      content: (() => {
+        const value = element.querySelector('strong'), unit = value?.querySelector('small');
+        if (!value || !unit) return { visible: false, text: '', clippedPx: null };
+        const r = value.getBoundingClientRect(), range = document.createRange();
+        range.selectNodeContents(value);
+        const fragments = [...range.getClientRects()].filter((part) => part.width > 0);
+        return {
+          visible: visible(value) && visible(unit) && fragments.length > 0,
+          text: value.textContent.replace(/\s+/g, ' ').trim(),
+          clippedPx: Math.max(0, value.scrollWidth - value.clientWidth, ...fragments.flatMap((part) => [
+            r.left - part.left, part.right - r.right, r.top - part.top, part.bottom - r.bottom,
+          ])),
+        };
+      })(),
       state: element.getAttribute('data-callout-state'), source: element.getAttribute('data-callout-source'),
       // the state as a reader sees it besides the colour (ADR-0082 rule 8): the visible text of the state label, empty when hidden or absent
       stateLabel: (() => { const label = element.querySelector('[data-callout-state-label]'); return label && visible(label) ? (label.innerText ?? label.textContent ?? '').trim() : ''; })(),

@@ -98,10 +98,10 @@
   --radius-lg: 10px;
   --radius-pill: 999px;
   /* layout */
-  --maxw: 1200px;          /* the document width (ADR-0017 s1) */
-  --maxw-wide: 100%;       /* the workbench and surface width (ADR-0071 rule 2) */
+  --maxw: 1200px;          /* optional bounded containers; DocPage uses --maxw-wide */
+  --maxw-wide: 100%;       /* App, surface and document width (amended ADR-0017; ADR-0071) */
   --measure: 70ch;         /* the narrow column (.measure) */
-  --measure-text: 78ch;    /* the longest line of a text block inside a document */
+  --measure-text: 78ch;    /* captions and explicitly narrow blocks, not the DocPage body */
   --header-h: 56px;
   --rail-w: clamp(248px, 19vw, 340px);
   --fade: 28px;            /* the faded end of a scrolling row (lib/overflow.ts reveals an item this far inside) */
@@ -213,7 +213,7 @@ code, kbd { font-family: var(--font-mono); }
 @media (max-width: 900px) {
   /* A phone or a tablet stacks the rail over the instrument and lets the document scroll: the viewport rule is
      measured at 1280x800 and above (ADR-0071 Verification). */
-  .app-shell.fixed.contain { height: auto; min-height: 100dvh; overflow: visible; }
+  .app-shell.fixed.contain:not(.immersive) { height: auto; min-height: 100dvh; overflow: visible; }
   /* Both forms of the rule above are released: the `:has()` form outranked a plain `> .page` and kept a document's
      `.page` a scroll container that never scrolls, so nothing in it could be sticky (G12, 0.8.0). */
   .app-shell.fixed.contain:not(.immersive) > .page, .app-shell.fixed.contain:not(.immersive) > .page:has(> .page-body:not(.caos-wb):not(.caos-surface)) { display: block; overflow: visible; }
@@ -1030,7 +1030,7 @@ svg.lucide { flex: none; }
 /* The eyebrow wraps instead of ending in an ellipsis (0.24.0): the cards are laid out on their measured heights, so a longer
    Spanish eyebrow ("Alimentación del molino" in a 164 px card) is read whole and the card grows. */
 .caos-callout-eyebrow { min-width: 0; color: var(--color-fg); font: 700 .68rem/1.25 var(--font-mono); letter-spacing: .05em; overflow-wrap: anywhere; }
-.caos-scene-callout > strong { grid-column: 1; grid-row: 2; min-width: 0; overflow: hidden; font: 700 .92rem var(--font-mono); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.caos-scene-callout > strong { grid-column: 1; grid-row: 2; min-width: 0; font: 700 .92rem var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; white-space: normal; }
 .caos-scene-callout > strong small,.caos-callout-source { color: var(--color-fg); font-size: .68rem; font-weight: 500; }
 .caos-callout-trend { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 1.1rem; font-weight: 800; }
 .caos-callout-trend.trend-up { color: var(--color-bad); }
