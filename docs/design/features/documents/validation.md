@@ -12,3 +12,20 @@ SHD-089 through SHD-092 add an honest missing-quantification state. Contract tes
 missing or untranslated explanations, short/blank/overlong text, invalid numeric shares and known totals above100.
 Rendering tests inspect the actual unknown branch in both languages: it has visible explanation and no magnitude bar.
 All three schema-version authorities are checked together. Existing numeric fixtures retain their validation and markup.
+
+SHD-093 closes the filename-only citation gap without changing source URL fields
+or schema versions. A whole trimmed title/note matching a common file extension
+is refused by the same additional non-global regex in both semantic and rendered
+guards. The expression accepts Unicode basenames and slash/backslash paths; its
+leading negative lookahead excludes direct HTTP/HTTPS resource text. Existing
+file-number, PDF, publication-date and sentence rules remain. A descriptive title
+such as "Node.js documentation" is not a filename-only value. This bounded
+heuristic does not claim to identify every possible filesystem name.
+
+The real valid executive fixture is checked before EN/ES title/note plants such
+as README.md, benchmark.csv, experiment.ipynb, Unicode paths and Windows paths.
+Positive controls include ordinary titles, version numbers and HTTPS PDF/HTML/
+Markdown resources. A separate equality control runs every sample through the
+actual exported validator helper and the rendered-note guard. These source tests
+precede the complete packed-template, consumer and release acceptance; no
+published/adopted-release claim follows from the focused controls alone.
