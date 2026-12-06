@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { createCaptureRecorder, CaptureEvidenceError, writeCaptureCompletion } from '../gate/captures.mjs';
 import { captureIndex } from '../gate/run.mjs';
 
@@ -12,14 +13,35 @@ mkdirSync(external, { recursive: true });
 const work = mkdtempSync(join(external, 'shell-capture-contract-'));
 // Actual original blank2x2 Chromium153.0.8010.12 viewport,94bytes; no scientific data.
 const png = readFileSync(new URL('./fixtures/capture-2x2.png', import.meta.url));
-const requested = { kind: 'normal', route: '/app', mode: '390x844 light en', trail: '', width: 390, height: 844, theme: 'light', lang: 'en', wide_font: false, subject: null };
-const actual = { url: 'http://127.0.0.1/app?case=one', case_id: 'one', group: 'measure', subview: null, theme: 'light', lang: 'en', width: 390, height: 844, tabs: ['measure'] };
+const requested = { kind: 'normal', route: '/app', mode: '2x2 light en', trail: '', width: 2, height: 2, theme: 'light', lang: 'en', wide_font: false, subject: null };
+const actual = { url: 'http://127.0.0.1/app?case=one', case_id: 'one', group: 'measure', subview: null, theme: 'light', lang: 'en', width: 2, height: 2, tabs: ['measure'] };
 function setup(name, maxFailureCaptures = 40) {
   const out = join(work, name), failures = [];
   return { out, failures, recorder: createCaptureRecorder({ out, maxFailureCaptures, onFailure: (at, message) => failures.push({ at, message }) }) };
 }
 const shot = (recorder, overrides = {}) => recorder.capture({ requested, observe: async () => actual, screenshot: async () => png, ...overrides });
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+// Independent native zlib CRC/deflate constructs valid-CRC faults. These format
+// controls are generated test bytes, not screenshots or scientific observations.
+function chunk(kind, bytes) {
+  const type = Buffer.isBuffer(kind) ? kind : Buffer.from(kind, 'latin1');
+  const result = Buffer.alloc(bytes.length + 12);
+  result.writeUInt32BE(bytes.length); type.copy(result, 4); bytes.copy(result, 8);
+  result.writeUInt32BE(crc32(result.subarray(4, result.length - 4)), result.length - 4);
+  return result;
+}
+const chunks = [];
+for (let at = 8; at < png.length;) {
+  const n = png.readUInt32BE(at), end = at + n + 12;
+  assert.equal(crc32(png.subarray(at + 4, end - 4)), png.readUInt32BE(end - 4));
+  chunks.push({ kind: png.toString('latin1', at + 4, at + 8), data: png.subarray(at + 8, end - 4) }); at = end;
+}
+const ihdr = chunks.find((c) => c.kind === 'IHDR').data;
+const compressed = Buffer.concat(chunks.filter((c) => c.kind === 'IDAT').map((c) => c.data));
+const raw = inflateSync(compressed);
+const bitmap = (payload = compressed, header = ihdr, extra = []) => Buffer.concat([png.subarray(0, 8), chunk('IHDR', header), ...extra, chunk('IDAT', payload), chunk('IEND', Buffer.alloc(0))]);
+const headerWith = (at, value) => { const result = Buffer.from(ihdr); result[at] = value; return result; };
 
 test('different executive trails, normal/wide Focus and repeated states retain every image and exact descriptor', async () => {
   const { out, recorder, failures } = setup('retained');
@@ -63,6 +85,57 @@ test('empty, truncated and CRC-damaged PNG bytes never become accepted captures'
   assert.equal(recorder.finalize().reference.images, 0);
 });
 
+test('native PNG admission refuses CRC-valid stream, scanline, header, chunk and viewport faults', async () => {
+  assert.equal(raw.length, 14, 'actual2x2 RGB screenshot scanline length');
+  const baseline = setup('native-positive');
+  assert.equal((await shot(baseline.recorder, { screenshot: async () => bitmap() })).status, 'succeeded');
+  assert.equal(baseline.recorder.finalize().reference.succeeded, 1);
+  const badFilter = Buffer.from(raw); badFilter[0] = 5;
+  const split = Math.floor(compressed.length / 2);
+  const noncontiguous = Buffer.concat([png.subarray(0, 8), chunk('IHDR', ihdr), chunk('IDAT', compressed.subarray(0, split)), chunk('tEXt', Buffer.from('k\0v')), chunk('IDAT', compressed.subarray(split)), chunk('IEND', Buffer.alloc(0))]);
+  const cases = [
+    ['deflate', bitmap(Buffer.alloc(compressed.length)), actual, /header|compression|stream/i],
+    ['filter5', bitmap(deflateSync(badFilter)), actual, /scanline filter/],
+    ['short', bitmap(deflateSync(raw.subarray(0, raw.length - 1))), actual, /scanline length/],
+    ['extra', bitmap(deflateSync(Buffer.concat([raw, Buffer.from([0])]))), actual, /larger|length|size/i],
+    ['expansion', bitmap(deflateSync(Buffer.alloc(1024 * 1024))), actual, /larger|length|size/i],
+    ['depth', bitmap(compressed, headerWith(8, 16)), actual, /native8-bit/],
+    ['interlace', bitmap(compressed, headerWith(12, 1)), actual, /noninterlaced/],
+    ['compression', bitmap(compressed, headerWith(10, 1)), actual, /native8-bit/],
+    ['filter-method', bitmap(compressed, headerWith(11, 1)), actual, /native8-bit/],
+    ['unknown-critical', bitmap(compressed, ihdr, [chunk('ABCD', Buffer.alloc(0))]), actual, /critical/],
+    ['noncontiguous', noncontiguous, actual, /contiguous/],
+    ['trailing', bitmap(Buffer.concat([compressed, Buffer.from([0, 1, 2])])), actual, /trailing/],
+    ['concatenated', bitmap(Buffer.concat([compressed, compressed])), actual, /trailing/],
+    ['dimensions', png, { ...actual, width: 3 }, /pixel dimensions/],
+    ['zero-viewport', png, { ...actual, width: 0 }, /positive safe-integer/],
+    ['unsafe-viewport', png, { ...actual, width: Number.MAX_SAFE_INTEGER + 1 }, /positive safe-integer/],
+    ['chunk-high-bit', Buffer.concat([png.subarray(0, 8), chunk(Buffer.from([0xc9, 0x48, 0x44, 0x52]), ihdr), chunk('IDAT', compressed), chunk('IEND', Buffer.alloc(0))]), actual, /chunk name/],
+    ['reserved-bit', bitmap(compressed, ihdr, [chunk('abca', Buffer.alloc(0))]), actual, /reserved bit/],
+    ['color', bitmap(compressed, headerWith(9, 3)), actual, /native8-bit/],
+    ['palette-after-data', Buffer.concat([png.subarray(0, 8), chunk('IHDR', ihdr), chunk('IDAT', compressed), chunk('PLTE', Buffer.alloc(3)), chunk('IEND', Buffer.alloc(0))]), actual, /palette order/],
+  ];
+  for (const [name, bytes, observed, reason] of cases) {
+    const { recorder, failures } = setup(`native-fault-${name}`);
+    const row = await shot(recorder, { observe: async () => observed, screenshot: async () => bytes });
+    assert.equal(row.status, 'failed', name); assert.equal(row.image, null, name);
+    assert.match(row.error, reason, name); assert.equal(failures.length, 1, name);
+    const evidence = recorder.finalize();
+    assert.equal(evidence.reference.failed, 1, name); assert.equal(evidence.reference.succeeded, 0, name);
+  }
+});
+
+test('supported generated RGB/RGBA scanline-filter controls remain valid with exact pixel metadata', async () => {
+  for (const color of [2, 6]) for (const filter of [0, 1, 2, 3, 4]) {
+    const header = headerWith(9, color), stride = 1 + 2 * (color === 6 ? 4 : 3), rows = Buffer.alloc(2 * stride);
+    rows[0] = filter; rows[stride] = filter;
+    const { recorder, failures } = setup(`supported-${color}-${filter}`);
+    const row = await shot(recorder, { screenshot: async () => bitmap(deflateSync(rows), header) });
+    assert.equal(row.status, 'succeeded'); assert.equal(row.image.width, 2); assert.equal(row.image.height, 2);
+    assert.equal(failures.length, 0); assert.equal(recorder.finalize().reference.images, 1);
+  }
+});
+
 test('an identity-changing screenshot retains its failed image and both actual observations in the index', async () => {
   const { recorder, failures } = setup('state-change'); let calls = 0;
   const row = await shot(recorder, { observe: async () => ({ ...actual, case_id: calls++ ? 'two' : 'one' }) });
@@ -89,7 +162,7 @@ test('only extra failure captures are capped and every skipped attempt is explic
 
 test('an exclusive destination collision preserves prior bytes and fails final unclaimed-file verification', async () => {
   const { out, recorder, failures } = setup('collision');
-  const target = join(out, 'shots/app_000001_normal_390x844_light_en.png');
+  const target = join(out, 'shots/app_000001_normal_2x2_light_en.png');
   writeFileSync(target, 'prior evidence');
   const row = await shot(recorder);
   assert.equal(row.status, 'failed'); assert.equal(row.image, null);

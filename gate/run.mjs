@@ -248,7 +248,7 @@ export async function runGate(o) {
         open_cards: window.__caosGate.cards().cards.filter((card) => card.shown && card.open).map((card) => ({ index: card.index, deck: card.deck ?? null, label: card.label })),
       };
     }),
-    screenshot: () => page.screenshot({ type: 'png' }),
+    screenshot: () => page.screenshot({ type: 'png', scale: 'css' }),
   });
 
   try {

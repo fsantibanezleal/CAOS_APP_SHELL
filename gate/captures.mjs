@@ -2,6 +2,8 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { constants as bufferLimits } from 'node:buffer';
+import { inflateSync } from 'node:zlib';
 
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const json = (value) => JSON.stringify(value);
@@ -19,22 +21,40 @@ function crc32(bytes) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-/** Structural/CRC integrity of the browser PNG; not an arbitrary-image decoding API. */
-function requirePng(bytes) {
+/** Bounded native8-bit RGB/RGBA PNG admission, not a general image decoder. */
+function requirePng(bytes, viewport) {
+  if (!viewport || !Number.isSafeInteger(viewport.width) || !Number.isSafeInteger(viewport.height) || viewport.width <= 0 || viewport.height <= 0) throw new Error('Screenshot needs positive safe-integer observed viewport dimensions');
   if (!Buffer.isBuffer(bytes) || bytes.length < 57 || !bytes.subarray(0, 8).equals(PNG)) throw new Error('Screenshot did not return PNG bytes');
-  let offset = 8, header = false, data = false, end = false;
+  let offset = 8, header = false, data = false, dataClosed = false, end = false, palette = false, stride = 0, expectedLength = 0;
+  const idat = [];
   while (offset < bytes.length) {
     if (offset + 12 > bytes.length) throw new Error('Truncated screenshot PNG chunk');
     const length = bytes.readUInt32BE(offset), next = offset + length + 12;
     if (next > bytes.length) throw new Error('Screenshot PNG chunk exceeds its bytes');
-    const kind = bytes.toString('ascii', offset + 4, offset + 8);
+    const kind = bytes.toString('latin1', offset + 4, offset + 8);
+    if (!/^[A-Za-z]{4}$/.test(kind) || !/[A-Z]/.test(kind[2])) throw new Error('Invalid screenshot PNG chunk name/reserved bit');
     if (crc32(bytes.subarray(offset + 4, next - 4)) !== bytes.readUInt32BE(next - 4)) throw new Error('Screenshot PNG checksum differs');
     if (!header && (kind !== 'IHDR' || length !== 13 || !bytes.readUInt32BE(offset + 8) || !bytes.readUInt32BE(offset + 12))) throw new Error('Screenshot PNG has no valid first IHDR');
     if (kind === 'IHDR') {
       if (header) throw new Error('Repeated screenshot PNG header');
+      const width = bytes.readUInt32BE(offset + 8), height = bytes.readUInt32BE(offset + 12);
+      const depth = bytes[offset + 16], color = bytes[offset + 17];
+      if (width !== viewport.width || height !== viewport.height) throw new Error('Screenshot PNG pixel dimensions differ from the observed CSS viewport');
+      if (depth !== 8 || ![2, 6].includes(color) || bytes[offset + 18] !== 0 || bytes[offset + 19] !== 0 || bytes[offset + 20] !== 0) throw new Error('Screenshot PNG is outside the native8-bit RGB/RGBA noninterlaced contract');
+      stride = width * (color === 6 ? 4 : 3) + 1;
+      expectedLength = stride * height;
+      if (!Number.isSafeInteger(stride) || !Number.isSafeInteger(expectedLength) || expectedLength <= 0 || expectedLength > bufferLimits.MAX_LENGTH) throw new Error('Screenshot scanline length exceeds the numeric/Buffer domain');
       header = true;
     }
-    if (kind === 'IDAT') data = true;
+    if (kind === 'PLTE') {
+      if (palette || data || length < 3 || length > 768 || length % 3 !== 0) throw new Error('Invalid screenshot PNG palette order/length');
+      palette = true;
+    }
+    if (kind === 'IDAT') {
+      if (dataClosed) throw new Error('Screenshot PNG IDAT chunks are not contiguous');
+      data = true; idat.push(bytes.subarray(offset + 8, next - 4));
+    } else if (data) dataClosed = true;
+    if (/[A-Z]/.test(kind[0]) && !['IHDR', 'PLTE', 'IDAT', 'IEND'].includes(kind)) throw new Error('Unsupported critical screenshot PNG chunk');
     if (kind === 'IEND') {
       if (length !== 0 || next !== bytes.length || !data) throw new Error('Screenshot PNG has no complete final IEND');
       end = true;
@@ -42,6 +62,13 @@ function requirePng(bytes) {
     offset = next;
   }
   if (!header || !data || !end) throw new Error('Incomplete screenshot PNG');
+  const compressed = Buffer.concat(idat);
+  // The cap is the observed native viewport's exact scanline length, not the
+  // PNG's arbitrary declared dimensions. Buffer validity is not host reservation.
+  const decoded = inflateSync(compressed, { info: true, maxOutputLength: expectedLength });
+  if (!decoded || !Buffer.isBuffer(decoded.buffer) || !decoded.engine || !Number.isSafeInteger(decoded.engine.bytesWritten) || decoded.engine.bytesWritten !== compressed.length || decoded.buffer.length !== expectedLength) throw new Error('Screenshot PNG compressed/scanline length differs or has trailing data');
+  for (let row = 0; row < viewport.height; row++) if (decoded.buffer[row * stride] > 4) throw new Error('Invalid screenshot PNG scanline filter');
+  return { width: viewport.width, height: viewport.height };
 }
 
 export class CaptureEvidenceError extends Error {
@@ -78,23 +105,24 @@ export function createCaptureRecorder({ out, maxFailureCaptures = 40, onFailure 
       if (failure) failureCaptures++;
       let before = null, after = null, image = null, problem = null;
       const started = performance.now();
-      let captureMs = null, writeMs = null;
+      let captureMs = null, validationMs = null, writeMs = null;
       try {
         before = await observe();
         const bytes = await screenshot();
         captureMs = performance.now() - started;
-        requirePng(bytes);
         after = await observe();
+        const validationStarted = performance.now(), dimensions = requirePng(bytes, before);
+        validationMs = performance.now() - validationStarted;
         const name = `${failure ? 'fail_' : ''}${slug(descriptor.route)}_${String(id).padStart(6, '0')}_${slug(descriptor.kind)}_${descriptor.width}x${descriptor.height}_${slug(descriptor.theme)}_${slug(descriptor.lang)}${descriptor.wide_font ? '_wide' : ''}.png`;
         const writeStarted = performance.now();
         writeFileSync(join(shots, name), bytes, { flag: 'wx' });
-        image = { path: `shots/${name}`, bytes: bytes.length, sha256: sha(bytes) };
+        image = { path: `shots/${name}`, bytes: bytes.length, sha256: sha(bytes), ...dimensions };
         writeMs = performance.now() - writeStarted;
         if (json(before) !== json(after)) throw new Error('Actual browser identity changed during the screenshot; both observations and the image are retained');
       } catch (error) {
         problem = errorMessage(error);
       }
-      const record = { schema_version: '1.0.0', event: 'finished', id, status: problem === null ? 'succeeded' : 'failed', requested: descriptor, before, after, image, error: problem, capture_ms: captureMs, write_hash_ms: writeMs };
+      const record = { schema_version: '1.0.0', event: 'finished', id, status: problem === null ? 'succeeded' : 'failed', requested: descriptor, before, after, image, error: problem, capture_ms: captureMs, validation_ms: validationMs, write_hash_ms: writeMs };
       append(record); records.push(record);
       if (problem !== null) onFailure(descriptor, problem);
       return record;

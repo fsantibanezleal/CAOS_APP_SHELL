@@ -2,8 +2,8 @@
 
 ### Fixed
 
-- Required gate captures use unique exclusive paths and an append-only state/byte/hash ledger. Distinct executive tabs and normal/wide Focus states are retained. Screenshot failures report G14, failed-state images remain inspectable, and final verification occurs before verdict/counts. Index/report write failures cannot leave an accepted completion marker (issue #249).
-- The development/test Router baseline is exact 8.5.3; the library's consumer peer ranges remain unchanged. The previous lock reported a high-severity development dependency advisory. This does not claim that the shell's client-side usage met its SSR exposure conditions (issue #251).
+- Required gate captures use unique exclusive paths and an append-only state/byte/hash ledger. Distinct executive tabs and normal/wide Focus states are retained. Screenshot failures report G14, failed-state images remain inspectable, and final verification occurs before verdict/counts. Native PNG bytes require matching CSS dimensions and bounded valid decompression/scanlines in addition to CRCs. Index/report write failures cannot leave an accepted completion marker (issue #249).
+- The development/test Router baseline is exact 8.5.3; the library's consumer peer ranges remain unchanged. The previous lock reported development dependency advisories with different exposure conditions, including server-rendering features and browser route matching. No exploitation claim is made (issue #251).
 
 ### Adoption
 
