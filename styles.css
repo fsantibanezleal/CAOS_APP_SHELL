@@ -1065,6 +1065,7 @@ svg.lucide { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .caos-story *, .caos-callout-layer * { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .caos-callout-layer, .caos-callout-layer * { transition: none !important; }
   [data-story-transition] > .caos-story-stage, [data-story-transition] > .caos-story-panel { animation: none !important; }
 }
 /* The same slot in the workbench's group tab row (shell 0.17.0, BL-074): the Focus control of the App ends the row, so the case select keeps

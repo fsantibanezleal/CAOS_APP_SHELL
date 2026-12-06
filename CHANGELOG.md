@@ -7,6 +7,8 @@
 - Documentation and CSS comments reflect the intentional full-width DocPage behavior required by amended ADR-0017; the layout itself is unchanged.
 - Gate self-tests require an external scratch root and accept a validated scheduling cap for shared devices. Test coverage, matrix dimensions, assertions and timeouts are unchanged (issue #254, SHR-005).
 
+- Scene callouts measure current content at its assigned widths before paint so replacements, live values and font reflows avoid visible row overlaps. A previous settled header band still reserves drawing space when a card has no measurable box. Callout layout transitions are disabled in reduced motion (issue #256, SHW-074).
+
 ### Adoption
 
 - Pin 0.26.5 exactly and rerun the complete installed-package gate. Products using `contain` with `immersiveRoutes` receive the tablet containment correction without a local CSS override.
