@@ -96,6 +96,8 @@ export function makePlant(cleanDir, plantDir, plant) {
   // the plants of the review fixes: an animated img drawing without its block, and CSS that hides what a flip card holds
   if (plant === 'anim-img-no-block') writeFileSync(join(plantDir, 'animated-figure.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"><style>@keyframes grow { from { opacity: 0.2; } to { opacity: 1; } } .a { animation: grow 3s ease-in-out infinite; }</style><rect class="a" x="20" y="20" width="160" height="60" fill="#888"/></svg>');
   const css = (extra) => writeFileSync(join(plantDir, 'assets', 'app.css'), readFileSync(join(plantDir, 'assets', 'app.css'), 'utf8') + '\n' + extra);
+  // SHG-100: retain the actual chart and a body taller than its floor; only its outer figure is made too short.
+  if (plant === 'plotcard-region-overflow') css('.caos-plot.fill { flex:none !important; height:180px !important; } .caos-plot.fill > .caos-plot-body { flex:none !important; height:405px !important; }');
   if (plant === 'exec-deck-hidden-cards') css('.caos-exec-cs > [data-deck-card]:nth-child(n+2) { display: none !important; }');
   if (plant === 'exec-flip-content-hidden') css('.caos-flip-content { display: none !important; }');
   if (plant === 'exec-illustration-colour') svg('pain', (x) => x.replaceAll('var(--color-fg)', '#1f77b4'));
