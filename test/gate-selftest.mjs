@@ -308,6 +308,8 @@ const PLANTS = [
   { id: 'showcase-overlap-mobile', check: 'G21', re: /callouts \w+ and \w+ overlap/, mode: /^390x844 light en story$/, opts: { ...SHOWCASE, sizes: '390x844,1280x800' } },
   { id: 'showcase-overlap-es', check: 'G21', re: /callouts power and recovery overlap/, mode: /^1280x800 light es story$/, opts: { ...SHOWCASE, langs: 'en,es' } },
   { id: 'showcase-state-colour-only', check: 'G21', re: /callout feed shows its state by colour alone/, opts: SHOWCASE },
+  { id: 'showcase-unit-hidden', check: 'G21', re: /callout feed value or unit is not completely visible/, opts: SHOWCASE },
+  { id: 'showcase-value-clipped', check: 'G21', re: /callout feed value or unit is clipped/, opts: SHOWCASE },
   // shell 0.26.0: a fifth-percentile frame of three vsyncs (50 ms, 20 fps) fails the 30 fps floor (the 33.4 ms one is the legit page below)
   { id: 'showcase-p05-50ms', check: 'G21', re: /story fifth-percentile frame interval is 50\.0 ms \(20\.0 fps\)/, opts: SHOWCASE },
   // shell 0.25.0 (issues 207 and 208): 14 long-named variants as chips scroll the rail (the same list in `layout: 'select'` is the legit page below);

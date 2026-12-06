@@ -85,6 +85,14 @@ export function makePlant(cleanDir, plantDir, plant) {
     writeFileSync(join(plantDir, 'assets', 'app.css'), readFileSync(join(plantDir, 'assets', 'app.css'), 'utf8') +
       '\n[data-callout-state-label] { display: none !important; }\n');
   }
+  if (plant === 'showcase-unit-hidden') {
+    writeFileSync(join(plantDir, 'assets', 'app.css'), readFileSync(join(plantDir, 'assets', 'app.css'), 'utf8') +
+      '\n[data-caos-callout="feed"] strong small { display: none !important; }\n');
+  }
+  if (plant === 'showcase-value-clipped') {
+    writeFileSync(join(plantDir, 'assets', 'app.css'), readFileSync(join(plantDir, 'assets', 'app.css'), 'utf8') +
+      '\n[data-caos-callout="feed"] strong { max-width: 1px !important; white-space: nowrap !important; overflow: hidden !important; }\n');
+  }
   // the plants of the executive view that are defects of an illustration file
   const svg = (name, edit) => writeFileSync(join(plantDir, 'executive', `${name}.svg`), edit(readFileSync(join(plantDir, 'executive', `${name}.svg`), 'utf8')));
   if (plant === 'exec-illustration-missing') rmSync(join(plantDir, 'executive', 'proposal.svg'));
