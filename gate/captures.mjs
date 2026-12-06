@@ -111,8 +111,10 @@ export function createCaptureRecorder({ out, maxFailureCaptures = 40, onFailure 
         const bytes = await screenshot();
         captureMs = performance.now() - started;
         after = await observe();
-        const validationStarted = performance.now(), dimensions = requirePng(bytes, before);
-        validationMs = performance.now() - validationStarted;
+        const validationStarted = performance.now();
+        let dimensions;
+        try { dimensions = requirePng(bytes, before); }
+        finally { validationMs = performance.now() - validationStarted; }
         const name = `${failure ? 'fail_' : ''}${slug(descriptor.route)}_${String(id).padStart(6, '0')}_${slug(descriptor.kind)}_${descriptor.width}x${descriptor.height}_${slug(descriptor.theme)}_${slug(descriptor.lang)}${descriptor.wide_font ? '_wide' : ''}.png`;
         const writeStarted = performance.now();
         writeFileSync(join(shots, name), bytes, { flag: 'wx' });

@@ -120,6 +120,7 @@ test('native PNG admission refuses CRC-valid stream, scanline, header, chunk and
     const row = await shot(recorder, { observe: async () => observed, screenshot: async () => bytes });
     assert.equal(row.status, 'failed', name); assert.equal(row.image, null, name);
     assert.match(row.error, reason, name); assert.equal(failures.length, 1, name);
+    assert.equal(Number.isFinite(row.validation_ms) && row.validation_ms >= 0, true, name);
     const evidence = recorder.finalize();
     assert.equal(evidence.reference.failed, 1, name); assert.equal(evidence.reference.succeeded, 0, name);
   }
