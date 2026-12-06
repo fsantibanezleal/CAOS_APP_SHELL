@@ -18,7 +18,7 @@ const work = join(process.env.CAOS_TEMP_ROOT || process.env.RUNNER_TEMP || root,
 const clean = join(work, 'clean');
 const BRAND = 'GateFixture';
 const QUICK = { sizes: '1280x800', themes: 'light', langs: 'en', idleMs: 600, wideFont: false };
-// Keep the complete matrix affordable on local hosts; parallel profiles are explicit opt-in.
+// Bound parallel browsers; the default runs every case sequentially.
 const concurrencySetting = process.env.CAOS_GATE_SELFTEST_CONCURRENCY ?? '1';
 if (!/^[1-4]$/.test(concurrencySetting)) throw new Error('CAOS_GATE_SELFTEST_CONCURRENCY must be an integer from 1 to 4.');
 const groupConcurrency = Number(concurrencySetting);
@@ -484,6 +484,7 @@ test('the clean surface App passes every check, G18 included, in both languages 
   const ledger = readFileSync(join(work, 'out-surface', 'captures.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
   const focus = ledger.filter(row => row.event === 'finished' && row.status === 'succeeded'
     && row.requested.kind === 'focus' && row.requested.route === '/console' && row.requested.width === 1280);
+  assert.equal(focus.length, 4, 'one desktop Focus capture exists per language and theme');
   assert.deepEqual(new Set(focus.map(row => `${row.requested.theme} ${row.requested.lang}`)),
     new Set(['light en', 'light es', 'dark en', 'dark es']), 'every desktop Focus state has an actual succeeded capture');
   for (const row of focus) {
@@ -544,7 +545,7 @@ ${show(r)}`);
   }
 });
 
-describe('a legitimate page passes the gate', { concurrency: groupConcurrency }, () => {
+describe('a legitimate page passes the gate', { concurrency: Math.min(groupConcurrency, 3) }, () => {
   for (const p of LEGIT) {
     test(`legit: ${p.id}`, { timeout: 600_000 }, async () => {
       const dir = makePlant(clean, join(work, `plant-${p.id}`), p.id);
