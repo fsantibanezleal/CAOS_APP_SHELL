@@ -180,7 +180,8 @@ export const EXEC_LIMITS = {
   equation: /\$|\\\(|\\\[|\\[a-zA-Z]+/,
   citations: [/\(\s*Source/i, /\[\d+\]/, /\(\s*ECB/, /\(\w[^()]*\d{4}\)/],
   minLabelPx: 9,
-  fileCitations: [/\bfile\s*\d/i, /\barchivo\s*\d/i, /\.pdf\b/i, /\bPublished on\b/i],
+  fileCitations: [/\bfile\s*\d/i, /\barchivo\s*\d/i, /\.pdf\b/i, /\bPublished on\b/i,
+    /^(?!https?:\/\/)[^\s<>]+\.(?:md|rst|txt|csv|tsv|json|ya?ml|ipynb|tex|bib|cff|py|r|rmd|jl|rs|go|c|cpp|h|[cm]?[jt]sx?|html?|svg|png|jpe?g|webp|zip|tar|gz|toml|ini|cfg|log|xlsx?|docx?|pptx?)[.,;:!?]?$/i],
   promotional: [/\bour\s+clients?\b/i, /\bnuestros?\s+clientes?\b/i, /\bcontact\s+us\b/i, /\bcontáctenos\b/i, /\bbuy\b/i, /\bcomprar\b/i, /\bprices?\b/i, /\bprecios?\b/i, /\boffers?\b/i, /\bofertas?\b/i],
 };
 /** The floors of the view as [min, max] counts of rows; a copy of EXEC_FLOORS of src/content/executive.ts (and of the schema's minItems and maxItems). */
@@ -263,7 +264,7 @@ export function execSourceTextProblems(text, maxSentences) {
   const written = /https?:\/\//i.test(text);
   for (const re of EXEC_LIMITS.fileCitations) {
     if (re.source.includes('pdf') && written) continue;
-    const m = re.exec(text);
+    const m = re.exec(text.trim());
     if (m) out.push(`cites a file name or number in place of the link ("${m[0]}"); give the publication as the title and its https link as the url`);
   }
   return out;
