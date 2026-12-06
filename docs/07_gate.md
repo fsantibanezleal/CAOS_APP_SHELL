@@ -112,10 +112,18 @@ sees its unit and its source (in the rendered text), not when they are attribute
 ## The gate proves itself (G15)
 
 `npm run test:gate` builds the fixture product (`test/gate-fixture`), runs the gate on it clean in the full matrix
-(every check must pass), and once per planted defect (the check that owns it must fail with its own message): 171
-plants, one per check and per distinct trap, then the legitimate pages that the gate once failed
+(every check must pass), and once per planted defect in `PLANTS` (the check that owns it must fail with its own message),
+one per check and per distinct trap, then the legitimate pages that the gate once failed
 (`legit-engine-subtabs`, `legit-method-view-tabs`), which must pass every check in both languages.
 A check without a plant is a check that can agree with a broken app.
+
+Set `CAOS_TEMP_ROOT` to an existing absolute directory outside every repository; CI may use its existing
+`RUNNER_TEMP`. The harness refuses missing, relative, repository-contained or redirected work directories before
+building fixtures. Set process `TEMP`/`TMP` to the same qualified device root for browser profiles. On a shared
+or memory-constrained device, `CAOS_GATE_TEST_CONCURRENCY=1` runs planted and legitimate controls serially.
+Values1–4 are accepted; an unset value retains the existing4/3 concurrency defaults. This changes scheduling
+only: every test, viewport, assertion and timeout remains in force. Keep failed runs separate from subsequent
+qualified runs and bind release evidence to the actual tested source.
 
 ### G21: showcase story (ADR-0082)
 
