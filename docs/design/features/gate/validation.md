@@ -162,3 +162,7 @@ The clean showcase in the wider matrix exposed two fixture defects that the main
 was measured in English at 1280 only: the Spanish values were written with a decimal point (G11) and the story held 374
 characters at 390, under the 400-character floor, with the step headlines hidden (G4). The fixture now formats its
 values in the reader's language and its panel carries one sentence of evidence.
+
+## PlotCard region containment (issue 259)
+
+- SHG-100. A planted card keeps a real painted drawing and existing stage-floor evidence while its direct body extends beyond the outer figure. G6 must report that body/figure contradiction rather than accept a sufficiently tall or painted body. The clean fixture and normal-flow cards remain positive controls; no floor, route or existing check is relaxed.
