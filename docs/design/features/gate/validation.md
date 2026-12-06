@@ -158,6 +158,8 @@ Validation, red on 0.23.2 and green on 0.24.0:
 | a state shown by colour alone | `showcase-state-colour-only` (the state label hidden) | G21 `callout feed shows its state by colour alone` |
 | the clean showcase | `showcase` at 390x844 and 1280x800, light and dark, en and es | 0 failures; `storyContexts` lists the four 390 and the four 1280 contexts |
 
+The capture-evidence contract is specified in [capture-evidence.md](capture-evidence.md). Its13 focused recorder controls passed with a genuine original2x2 Chromium PNG, and the actual full unit suite passed355 checks before the separate development Router update. The original CRC-invalid positive fixture and Windows ESM import-path harness failures are retained as harness failures, not evidence that the old gate rejected its capture defect. Actual browser controls execute the real gate with explicit screenshot/filesystem faults; their complete final-source results, independent review and full template candidate gate remain required. No targeted pass claims the complete matrix.
+
 The clean showcase in the wider matrix exposed two fixture defects that the main walk had never met, because the story
 was measured in English at 1280 only: the Spanish values were written with a decimal point (G11) and the story held 374
 characters at 390, under the 400-character floor, with the step headlines hidden (G4). The fixture now formats its
