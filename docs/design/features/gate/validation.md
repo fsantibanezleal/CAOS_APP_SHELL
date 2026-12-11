@@ -154,7 +154,7 @@ Validation, red on 0.23.2 and green on 0.24.0:
 | Case | Plant or fixture | Expected |
 |---|---|---|
 | a card that covers another only on a phone | `showcase-overlap-mobile` (a media query moves the recovery card over the top row below 500 px) | G21 `callouts <a> and <b> overlap` at `390x844 light en story` |
-| a card widened for longer Spanish text only in Spanish | `showcase-overlap-es` (`html[lang="es"]` widens the power card to 320 px) | G21 `callouts power and recovery overlap` at `1280x800 light es story` |
+| a card widened for longer Spanish text only in Spanish | Historical `showcase-overlap-es` (`html[lang="es"]` widens the power card to 320 px) | Previously G21 `callouts power and recovery overlap` at `1280x800 light es story`. The measured renderer now refuses this width and the case is covered below. |
 | a state shown by colour alone | `showcase-state-colour-only` (the state label hidden) | G21 `callout feed shows its state by colour alone` |
 | the clean showcase | `showcase` at 390x844 and 1280x800, light and dark, en and es | 0 failures; `storyContexts` lists the four 390 and the four 1280 contexts |
 
@@ -162,3 +162,37 @@ The clean showcase in the wider matrix exposed two fixture defects that the main
 was measured in English at 1280 only: the Spanish values were written with a decimal point (G11) and the story held 374
 characters at 390, under the 400-character floor, with the step headlines hidden (G4). The fixture now formats its
 values in the reader's language and its panel carries one sentence of evidence.
+
+## SHG-090 and SHG-100: current callouts at the native capture boundary
+
+The measured renderer refuses the Spanish forced width. The archived failing gate filtered out all
+three hidden cards and applied its presence floor only to the first locale. Its separate capture
+walk saved the same missing layer without applying G21 there.
+
+- Read the active Story stage and the rendered card and leader nodes. The layer's
+  `data-callout-ids` is a JSON array in current input order, available even while measurements
+  are pending. Compare the declared IDs with visible cards and the visible same-ID leaders from
+  the same layer. Missing, malformed, duplicate and ambiguous proof is a finding. Hidden inactive
+  tab panels and other scenes are outside the active stage. The independent three-card floor also
+  detects an absent layer on a required Story, including an empty Story. An ordinary non-Story
+  empty scene is outside this requirement. A visible numeric zero with a unit and provenance is
+  valid evidence. The renderer's readiness and layout behavior stay intact.
+- Apply the same callout contract in the primary and secondary Story walks, the selected wide-font
+  pass and the existing reduced-motion observation. Bind the observed URL and active stepper link
+  to the requested route and state, including configured locale, theme and URL query. Check native
+  card bounds and clipping and visible leader geometry in the active layer. PR 247 independently
+  checks complete rendered value and unit text against its attributes. The combined gate must be
+  checked again with both changes.
+- Observe the selected Story capture immediately before the existing native screenshot, at
+  animation frames during it, and immediately afterward. Collect observations in the browser and
+  return one bounded batch, with any incomplete observation window reported as a finding. The
+  ordinary navigation readiness check runs first. There is one attempt and the original PNG remains
+  available. Later frames cannot erase prior observations. Browser samples are capture-time
+  witnesses, while known native fixture pixels independently establish the controlled paint events.
+
+| Case | Control and expected evidence |
+|---|---|
+| Unsupported Spanish host width | `showcase-forced-width-es` retains the old 320 px width against the component's assigned 184 px. Spanish callouts remain hidden and G21 refuses the missing cards. |
+| Visible collisions in secondary modes | `showcase-overlap-es` changes position while keeping the assigned width. `showcase-overlap-mobile` moves the existing phone control. Native screenshots retain the visible overlap and G21 names the pair. |
+| Current active evidence | Remove the layer, remove one of four declared cards, hide a leader or retain a stale semantic state. Refuse each defect in its own Spanish or dark context. The four-card clean case accepts a real zero with provenance and unit. |
+| Capture after readiness | Drive a bounded paint defect in the actual native screenshot call, then restore the visible scene. Keep the bad PNG, verify its fixture pixels and require the G21 finding even though the direct Story traversal and post-capture scene are clean. |
