@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Page } from '@playwright/test';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { installLib } from '../gate/inpage.mjs';
 import { startHarness } from './harness.ts';
 
 // Two sets of header callouts in a StoryFrame stage, in the language the URL asks for: the shell's showcase fixture
@@ -16,6 +19,12 @@ const ENTRY = `
   const lang = q.get('lang') === 'es' ? 'es' : 'en';
   useLangStore.setState({ lang });
   document.documentElement.lang = lang;
+  if (q.has('theme')) document.documentElement.dataset.theme = q.get('theme');
+  if (q.get('wide') === '1') {
+    const style = document.createElement('style');
+    style.textContent = ':root, :root[data-theme] { --font-sans: Verdana, "DejaVu Sans", sans-serif !important; }';
+    document.head.append(style);
+  }
   const FIXTURE = [
     { id: 'feed', eyebrow: { en: 'Mill feed', es: 'Alimentación del molino' }, value: '720', unit: { en: 't/h', es: 't/h' }, state: 'normal', anchor: { x: .22, y: .45 }, source: { en: 'Live case trace', es: 'Traza activa del caso' } },
     { id: 'power', eyebrow: { en: 'Mill power', es: 'Potencia del molino' }, value: '12.4', unit: { en: 'MW', es: 'MW' }, state: 'warning', anchor: { x: .52, y: .5 }, source: { en: 'Operating contract', es: 'Contrato operativo' } },
@@ -26,10 +35,15 @@ const ENTRY = `
     { id: 'nip', eyebrow: { en: 'Nip angle', es: 'Angulo de pellizco' }, value: '21.5', unit: 'deg', state: 'alarm', anchor: { x: .52, y: .58 }, source: { en: 'Derived from the measured open and closed side settings of the last liner survey', es: 'Derivado de las aberturas medidas del lado abierto y del lado cerrado en el último levantamiento' } },
     { id: 'css', eyebrow: { en: 'Closed side', es: 'Lado cerrado' }, value: '152', unit: 'mm', state: 'selected', anchor: { x: .14, y: .55 }, source: { en: 'Liner survey of the campaign, corrected for wear', es: 'Levantamiento de la campaña, corregido por desgaste' } },
   ];
-  const items = q.get('set') === 'wrapped' ? WRAPPED : FIXTURE;
+  const UNITS = [
+    { id: 'flow', eyebrow: { en: 'New infections', es: 'Nuevas infecciones' }, value: '13782', unit: { en: 'people/step', es: 'personas/paso' }, state: 'normal', anchor: { x: .22, y: .45 }, source: { en: 'Current model step', es: 'Paso actual del modelo' } },
+    { id: 'mass', eyebrow: { en: 'Mass balance', es: 'Balance de masa' }, value: '0', unit: { en: 'people', es: 'personas' }, state: 'normal', anchor: { x: .52, y: .5 }, source: { en: 'Current state', es: 'Estado actual' } },
+    { id: 'scenarios', eyebrow: { en: 'Scenarios', es: 'Escenarios' }, value: '3', unit: { en: 'immunisation levels', es: 'niveles de inmunización' }, state: 'selected', anchor: { x: .8, y: .45 }, source: { en: 'Matched scenarios', es: 'Escenarios equivalentes' } },
+  ];
+  const items = q.get('set') === 'units' ? UNITS : q.get('set') === 'wrapped' ? WRAPPED : FIXTURE;
   (window as any).__bands = [];
   function Stage() {
-    return <div style={{ position: 'relative', width: '100%', height: '100%' }}><SceneCallouts items={items as any} placement="header" onLayout={(info: { bandHeight: number }) => (window as any).__bands.push(info.bandHeight)} /></div>;
+    return <div data-stage="" style={{ position: 'relative', width: '100%', height: '100%' }}><SceneCallouts items={items as any} placement="header" onLayout={(info: { bandHeight: number }) => (window as any).__bands.push(info.bandHeight)} /></div>;
   }
   const steps = [1, 2, 3].map((n) => ({ id: 's' + n, number: n, verb: 'Inspect', headline: 'Finding ' + n, summary: 'Summary', href: '/story/s' + n, accent: n, stage: <Stage />, panel: <p>Evidence</p> }));
   createRoot(document.getElementById('root')!).render(<MemoryRouter><div style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}><StoryFrame steps={steps as any} activeId="s1" onStepChange={() => {}} /></div></MemoryRouter>);
@@ -48,6 +62,82 @@ async function settled(page: Page) {
 }
 
 const WORDS = { en: { normal: 'normal', warning: 'warning', selected: 'selected', alarm: 'alarm' }, es: { normal: 'normal', warning: 'aviso', selected: 'seleccionado', alarm: 'alarma' } } as const;
+
+async function unitFacts(page: Page) {
+  return page.locator('[data-caos-callout]').evaluateAll(nodes => nodes.map(card => {
+    const value = card.querySelector('strong')!;
+    const unit = value.querySelector('small')!;
+    const rect = value.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(unit);
+    const fragments = [...range.getClientRects()].filter(fragment => fragment.width > 0);
+    return {
+      id: card.getAttribute('data-caos-callout'),
+      expected: `${card.getAttribute('data-callout-value')} ${card.getAttribute('data-callout-unit')}`,
+      shown: value.textContent?.replace(/\s+/g, ' ').trim(),
+      valueCut: value.scrollWidth - value.clientWidth,
+      unitCut: Math.max(0, ...fragments.flatMap(fragment => [
+        fragment.right - rect.right, rect.left - fragment.left,
+        fragment.bottom - rect.bottom, rect.top - fragment.top,
+      ])),
+      unitVisible: unit.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }),
+    };
+  }));
+}
+
+test('SHW-072 complete values and units remain visible across narrow headers and font changes', async () => {
+  const h = await startHarness(ENTRY);
+  const evidence = process.env.CAOS_CALLOUT_UNIT_EVIDENCE_DIR;
+  const records = [];
+  try {
+    if (evidence) await mkdir(evidence, { recursive: true });
+    const page = await h.browser.newPage();
+    await page.addInitScript(installLib);
+    for (const width of [390, 760, 768, 900, 1280]) {
+      for (const lang of ['en', 'es']) for (const theme of ['light', 'dark']) {
+        for (const wide of width === 390 || width === 1280 ? [false, true] : [false]) {
+          await page.setViewportSize({ width, height: width < 768 ? 844 : 1024 });
+          await page.goto(`${h.address}?set=units&lang=${lang}&theme=${theme}&wide=${Number(wide)}`);
+          await settled(page);
+          const cards = await unitFacts(page);
+          const measured = await page.evaluate(() => (window as any).__caosGate.showcaseFacts().calls) as {
+            id: string; content: { visible: boolean; text: string; clippedPx: number };
+          }[];
+          const context = `${width}-${lang}-${theme}-${wide ? 'wide' : 'regular'}`;
+          records.push({ context, cards, measured });
+          if (evidence) await page.screenshot({ path: join(evidence, `${context}.png`) });
+          assert.equal(cards.length, 3, context);
+          assert.equal(measured.length, cards.length, `${context}: the real gate measures every card`);
+          for (const card of cards) {
+            assert.equal(card.shown, card.expected, `${context} ${card.id}: preserve value and unit`);
+            assert.ok(card.unitVisible, `${context} ${card.id}: unit is visibly present`);
+            assert.ok(card.valueCut <= 0 && card.unitCut <= 0.5,
+              `${context} ${card.id}: value/unit clipped by ${card.valueCut}/${card.unitCut} pixels`);
+            const actual = measured.find(item => item.id === card.id)!;
+            assert.equal(actual.content.text, card.expected, `${context} ${card.id}: gate text identity`);
+            assert.ok(actual.content.visible && actual.content.clippedPx <= 0.5,
+              `${context} ${card.id}: actual G21 value/unit measurement`);
+          }
+        }
+      }
+    }
+    // A structurally valid card with the old clipping rule must fail the geometric check.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${h.address}?set=units&lang=es&theme=light`);
+    await settled(page);
+    await page.addStyleTag({ content: '.caos-scene-callout > strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }' });
+    await settled(page);
+    const clipped = await unitFacts(page);
+    const gateClipped = await page.evaluate(() => (window as any).__caosGate.showcaseFacts().calls) as {
+      content: { clippedPx: number };
+    }[];
+    assert.ok(clipped.some(card => card.valueCut > 0 || card.unitCut > 0.5),
+      'the old clipping rule must be detected even when full text remains in the DOM');
+    assert.ok(gateClipped.some(card => card.content.clippedPx > 0.5), 'actual G21 detects the old clipping rule');
+    if (evidence) await writeFile(join(evidence, 'measurements.json'), JSON.stringify({ records, negativeControl: clipped }, null, 2));
+    await page.close();
+  } finally { await h.close(); }
+});
 
 test('SHW-059 every callout shows its state as a visible word with a glyph, and the label truncates no eyebrow or value at 390 and 1280 in en and es (known defect 58)', async () => {
   const h = await startHarness(ENTRY);

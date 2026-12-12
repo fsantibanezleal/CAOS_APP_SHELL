@@ -581,6 +581,18 @@ export function installLib() {
       repeatedTicks: [...document.querySelectorAll('[data-ticks-repeat]')]
         .filter((el) => visible(el) && Number(el.getAttribute('data-ticks-repeat')) > 0)
         .map((el) => ({ label: describe(el.closest('[data-plot]') || el), n: Number(el.getAttribute('data-ticks-repeat')), names: el.getAttribute('data-ticks-repeated') || '' })),
+      // SHG-101: a tall drawing outside a smaller figure is not a contained PlotCard.
+      // Measure owned regions against their figure, not against the viewport: a tall card may legitimately scroll.
+      plotCardRegionOverflow: [...document.querySelectorAll('.caos-plot')].filter(visible).flatMap((card) => {
+        const figure = card.getBoundingClientRect();
+        return [['header', '.caos-plot-head'], ['body', '.caos-plot-body'], ['note', '.caos-plot-note']].flatMap(([region, selector]) => {
+          const element = card.querySelector(':scope > ' + selector);
+          if (!element || !visible(element)) return [];
+          const box = element.getBoundingClientRect();
+          const overflow = Math.max(figure.left - box.left, box.right - figure.right, figure.top - box.top, box.bottom - figure.bottom);
+          return overflow > 0.5 ? [{ label: describe(card), region, overflow }] : [];
+        });
+      }),
       // the drawing a filling card keeps under its note (G6 stage floor): the body of every visible `PlotCard fill`
       fillStages: [...document.querySelectorAll('.caos-plot.fill')]
         .filter(visible)
@@ -1605,6 +1617,20 @@ export function installLib() {
     const layout = story?.querySelector('[data-stage-layout]');
     const callouts = [...(stage?.querySelectorAll('[data-caos-callout]') ?? [])].filter(visible).map((element) => ({
       id: element.getAttribute('data-caos-callout'), value: element.getAttribute('data-callout-value'), unit: element.getAttribute('data-callout-unit'),
+      content: (() => {
+        const value = element.querySelector('strong'), unit = value?.querySelector('small');
+        if (!value || !unit) return { visible: false, text: '', clippedPx: null };
+        const r = value.getBoundingClientRect(), range = document.createRange();
+        range.selectNodeContents(value);
+        const fragments = [...range.getClientRects()].filter((part) => part.width > 0);
+        return {
+          visible: visible(value) && visible(unit) && fragments.length > 0,
+          text: value.textContent.replace(/\s+/g, ' ').trim(),
+          clippedPx: Math.max(0, value.scrollWidth - value.clientWidth, ...fragments.flatMap((part) => [
+            r.left - part.left, part.right - r.right, r.top - part.top, part.bottom - r.bottom,
+          ])),
+        };
+      })(),
       state: element.getAttribute('data-callout-state'), source: element.getAttribute('data-callout-source'),
       // the state as a reader sees it besides the colour (ADR-0082 rule 8): the visible text of the state label, empty when hidden or absent
       stateLabel: (() => { const label = element.querySelector('[data-callout-state-label]'); return label && visible(label) ? (label.innerText ?? label.textContent ?? '').trim() : ''; })(),
