@@ -39,6 +39,9 @@ test('adversarial: workflow timeout ceiling refuses unsupported values', { timeo
     { id: 'inline-jobs-over-limit', value: '75', style: 'inline-jobs', exit: 1 },
     { id: 'quoted-job-over-limit', value: '75', style: 'quoted', exit: 1 },
     { id: 'duplicate-job', value: '30', style: 'duplicate', exit: 1 },
+    { id: 'unbounded-local-reusable', style: 'reusable-local', exit: 1 },
+    { id: 'unbounded-remote-reusable', style: 'reusable-remote', exit: 1 },
+    { id: 'caller-timeout-does-not-bound-reusable', value: '30', style: 'reusable-local', exit: 1 },
   ];
   try {
     for (const item of cases) await t.test(item.id, () => {
@@ -53,6 +56,10 @@ test('adversarial: workflow timeout ceiling refuses unsupported values', { timeo
       if (item.style === 'duplicate') jobs += '  check:\n' + job;
       if (item.style === 'inline-job') jobs = `jobs:\n  check: {runs-on: ubuntu-latest, timeout-minutes: ${item.value}, steps: [{run: echo checked}]}\n`;
       if (item.style === 'inline-jobs') jobs = `jobs: {check: {runs-on: ubuntu-latest, timeout-minutes: ${item.value}, steps: [{run: echo checked}]}}\n`;
+      if (item.style === 'reusable-local' || item.style === 'reusable-remote') {
+        const target = item.style === 'reusable-local' ? './.github/workflows/uninspected.yml' : 'someone/workflows/.github/workflows/uninspected.yml@main';
+        jobs = 'jobs:\n  check:\n    uses: ' + target + '\n' + timeout;
+      }
       const yaml = 'name: Authored budget fixture\non:\n  push:\n    branches: [main, develop]\n'
         + 'concurrency:\n  group: authored-fixture\n  cancel-in-progress: true\n' + jobs;
       writeFileSync(join(workflows, 'ci.yml'), yaml);
