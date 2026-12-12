@@ -12,16 +12,14 @@ import { fileURLToPath } from 'node:url';
 import { after, before, describe, test } from 'node:test';
 import { buildFixture, makePlant } from './gate-fixture/build.mjs';
 import { runGate } from '../gate/run.mjs';
+import { gateTestConcurrency, gateTestGroupConcurrency, gateTestWorkRoot } from './gate-selftest-options.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const work = join(process.env.CAOS_TEMP_ROOT || process.env.RUNNER_TEMP || root, '.gate-selftest');
+const concurrency = gateTestConcurrency(process.env.CAOS_GATE_TEST_CONCURRENCY);
+const work = gateTestWorkRoot(process.env.CAOS_TEMP_ROOT || process.env.RUNNER_TEMP);
 const clean = join(work, 'clean');
 const BRAND = 'GateFixture';
 const QUICK = { sizes: '1280x800', themes: 'light', langs: 'en', idleMs: 600, wideFont: false };
-// Bound parallel browsers; the default runs every case sequentially.
-const concurrencySetting = process.env.CAOS_GATE_SELFTEST_CONCURRENCY ?? '1';
-if (!/^[1-4]$/.test(concurrencySetting)) throw new Error('CAOS_GATE_SELFTEST_CONCURRENCY must be an integer from 1 to 4.');
-const groupConcurrency = Number(concurrencySetting);
 
 /** The options of a product whose App is a surface (shell 0.16.0): the route `/console` of the fixture, walked as the App route. */
 const SURF = { routes: '/console', workbench: '', appRoute: '/console' };
@@ -64,6 +62,8 @@ const PLANTS = [
   { id: 'blank', check: 'G6', re: /is blank/, opts: { routes: '/app' } },
   { id: 'small', check: 'G6', re: /draws on \d+% of its stage/, opts: { routes: '/app' } },
   { id: 'stage-floor', check: 'G6', re: /the drawing of .* keeps \d+ px under its note \(floor 140 px\)/, opts: { routes: '/app' } },
+  // SHG-101: a tall real painted body cannot compensate for an overflowing outer figure.
+  { id: 'plotcard-region-overflow', check: 'G6', re: /PlotCard body extends outside its outer figure/, opts: { routes: '/app', sizes: '390x844' } },
   { id: 'repeat-ticks', check: 'G6', re: /axis tick label\(s\) repeat the label before them/, opts: { routes: '/app' } },
   // shell 0.18.0: a chart's named x ticks are measured as its other ticks are: two ticks with one name fail G6
   { id: 'named-ticks-repeat', check: 'G6', re: /named x tick label\(s\) repeat another tick's label \("deduplicated"\)/, opts: { routes: '/app' } },
@@ -312,6 +312,8 @@ const PLANTS = [
   { id: 'showcase-overlap-mobile', check: 'G21', re: /callouts \w+ and \w+ overlap/, mode: /^390x844 light en story$/, opts: { ...SHOWCASE, sizes: '390x844,1280x800' } },
   { id: 'showcase-overlap-es', check: 'G21', re: /callouts power and recovery overlap/, mode: /^1280x800 light es story$/, opts: { ...SHOWCASE, langs: 'en,es' } },
   { id: 'showcase-state-colour-only', check: 'G21', re: /callout feed shows its state by colour alone/, opts: SHOWCASE },
+  { id: 'showcase-unit-hidden', check: 'G21', re: /callout feed value or unit is not completely visible/, opts: SHOWCASE },
+  { id: 'showcase-value-clipped', check: 'G21', re: /callout feed value or unit is clipped/, opts: SHOWCASE },
   // shell 0.26.0: a fifth-percentile frame of three vsyncs (50 ms, 20 fps) fails the 30 fps floor (the 33.4 ms one is the legit page below)
   { id: 'showcase-p05-50ms', check: 'G21', re: /story fifth-percentile frame interval is 50\.0 ms \(20\.0 fps\)/, opts: SHOWCASE },
   // shell 0.25.0 (issues 207 and 208): 14 long-named variants as chips scroll the rail (the same list in `layout: 'select'` is the legit page below);
@@ -519,7 +521,7 @@ test('a surface that renames the focus parameter (SurfaceFocusConfig.param) pass
 ${show(r)}`);
 });
 
-describe('every planted defect fails the check that owns it', { concurrency: groupConcurrency }, () => {
+describe('every planted defect fails the check that owns it', { concurrency: gateTestGroupConcurrency(concurrency, 4) }, () => {
   const servers = [];
   after(async () => {
     for (const s of servers) await s.close();
@@ -545,7 +547,7 @@ ${show(r)}`);
   }
 });
 
-describe('a legitimate page passes the gate', { concurrency: Math.min(groupConcurrency, 3) }, () => {
+describe('a legitimate page passes the gate', { concurrency: gateTestGroupConcurrency(concurrency, 3) }, () => {
   for (const p of LEGIT) {
     test(`legit: ${p.id}`, { timeout: 600_000 }, async () => {
       const dir = makePlant(clean, join(work, `plant-${p.id}`), p.id);

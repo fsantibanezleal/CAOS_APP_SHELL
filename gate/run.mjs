@@ -438,6 +438,11 @@ export async function runGate(o) {
         const calloutChecks = async (page, at, f) => {
           for (const call of f.calls) {
             if (!call.value?.trim() || !call.unit?.trim()) fail('G21', at, `callout ${call.id} has no value or unit`);
+            const expected = `${call.value ?? ''} ${call.unit ?? ''}`.replace(/\s+/g, ' ').trim();
+            if (call.content?.visible !== true || call.content.text !== expected)
+              fail('G21', at, `callout ${call.id} value or unit is not completely visible`);
+            if (!Number.isFinite(call.content?.clippedPx) || call.content.clippedPx > 0.5)
+              fail('G21', at, `callout ${call.id} value or unit is clipped`);
             if (!STATES.includes(call.state)) fail('G21', at, `callout ${call.id} has no recognised semantic state`);
             // ADR-0082 rule 8: a state is never shown by colour alone (a word or an icon with it)
             else if (!/[\p{L}]/u.test(call.stateLabel ?? '')) fail('G21', at, `callout ${call.id} shows its state by colour alone: no visible data-callout-state-label with its word (ADR-0082 rule 8)`);
@@ -715,6 +720,7 @@ export async function runGate(o) {
     }
     // a filling card whose note leaves its drawing under the floor (CAOS_APP_SHELL#95); below 1280 px the document scrolls
     if (big) for (const c of f.fillStages ?? []) if (c.h < opt.stageFloor) fail('G6', where, `the drawing of ${c.label} keeps ${Math.round(c.h)} px under its note (floor ${opt.stageFloor} px)`);
+    for (const region of f.plotCardRegionOverflow ?? []) fail('G6', where, `${region.label}: PlotCard ${region.region} extends outside its outer figure by ${Math.round(region.overflow)} px`);
     for (const m of await page.evaluate(() => window.__caosGate.drawingText())) fail('G10', where, m);
     if (s.lang === 'es') for (const m of await page.evaluate(() => window.__caosGate.decimals())) fail('G11', where, m);
     for (const m of await page.evaluate(() => window.__caosGate.brokenValues())) fail('G19', where, m);

@@ -1,5 +1,18 @@
 # Validation: workbench and showcase primitives
 
+## SHW-074 current callout measurements
+
+`e2e/scene-callouts-transient.test.ts` renders the shared component and stylesheet in Chromium at 390 × 844, dark
+Spanish. The fixture temporarily withholds native card observations while continuing to sample visible rectangles and
+leaders on animation frames. With the original renderer, replacement cards had two visible 79 × 46.80 px intersections,
+and removing a card recreated two 79 × 13.11 px intersections. Both layouts exposed the previous settled band.
+The regression checks measured visibility during replacement, locale and value changes, resizing, adding, reordering,
+removing and exchanging widths between full and partial rows. A genuinely missing card box keeps the overlays hidden,
+even if a disconnected observer delivery is replayed. Anchored callouts follow moving anchors, and visibility recovers
+for unchanged bands. A second browser check updates values every frame, replaces wrapped cards in one commit and
+changes the root font size without any React prop change. It checks both motion preferences and a font-driven exchange
+between full and partial rows. The revised renderer also passed separate native Chromium compositor captures.
+
 ## SHW-076 phone StoryFrame navigation
 
 The 0.26.5 packed-template capture at 390 × 844 showed the active second tab fully in view while the first tab's verb began at x = −50 CSS px inside a 350 px scrollport (`scrollLeft = 70`). The stepper was horizontally scrollable, but this state exposed an incomplete label as though it were readable content. The active tab changed by direct route, and an independent same-origin browser measurement reproduced the crop.
@@ -67,7 +80,15 @@ crosses two leaders (the third card sits centred under the first row while its a
 
 ## Focus rail and stage measurement
 
+- SHW-071. Compose the real contained AppShell, an immersive StoryFrame and a measured Stage drawing with 23 evidence controls. At 761, 768, 900, 901 and 1280 px, require the story, drawing and x-axis to fit the viewport and the evidence panel to scroll independently to its last control without scrolling the document. At 390 and 760 px, retain the requested phone stage floor and ordinary story document flow. A nonimmersive document independently retains its existing scrolling at every tested width. Both tests cover English, Spanish and both themes.
+
 - SHF-041, SHF-042, SHW-067. A `CaseWorkbench` opens Focus on a plotted response by its visible entry button at 1280 × 800, 1600 × 900 and 390 × 560. In desktop Focus, the test measures the response SVG itself against the 80% floor. The English and Spanish disclosures use the same rail, keep the plotted dimensions steady and let a keyboard edit change the plotted path. The short phone case scrolls the rail to a final control and keeps the page fixed. Reopening retains the control's local state. Escape returns focus and the edited case and values to the App. The standard docked workbench and SurfacePage Focus suites exercise default compatibility.
 - SHW-070. With the App left on Context and a non-default sub-view, supply a separate visualization stage to Focus. Verify the stage displays that visualization, the query and selected group remain unchanged while focused, and exit returns to the original App content and sub-view.
 - SHW-068. A Stage mounts under a scale and translation and resizes while its ancestor remains scaled. The test checks the untransformed layout size, the actual SVG `viewBox`, and subpixel rounding after the transform is removed. The previous observer read 431 × 265 in a layout that rounds to 434 × 266, and the SVG stayed undersized after the transform ended.
 - SHW-069. A real callout layer holds at zero width until the browser makes it visible. The regression requires no visible card or leader at zero width, then three correctly sized cards and leaders. The previous implementation exposed all six elements before measurement. Existing language, clipping, wrapping, overlap and settled-band tests continue to exercise the visible state.
+
+- SHW-072. Real browser headers exercise long value/unit pairs at390,760,768,900 and1280 px, both languages/themes and the gate wider-font profile. Independent text-fragment geometry and the actual G21 measurements must agree. Replanting the old clipping rule must fail; G15 separately hides a unit and clips a value while preserving metadata and DOM text.
+
+## Mobile filling-card containment (issue 259)
+
+- SHW-075. Render actual released CaseWorkbench, PlotCard and Stage components without product wrappers. At 390, 768 and 900 px plus the 901 px desktop boundary, both languages/themes, wide and normal font, and absent/present wrapped note, require head/body/note bounds inside the figure, the real SVG preserving the applicable published height contract, native wheel movement of the actual parent scroll owner, whole-note hit testing and Escape return. Check normal filling and natural-flow controls at 390, 768, 900, 901 and 1280 px. Preserve the existing 260 px mobile floor at widths through 900 and the 140 px desktop floor at 1280 and above. At the intermediate 901 px width, require containment, a nonzero drawing and a matched control without the new mobile rule; do not invent a 140 px floor there. A contained figure with collapsed painted data is a failure.

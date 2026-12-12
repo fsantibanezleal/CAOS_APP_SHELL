@@ -133,9 +133,11 @@ sections sit in a `Tabs` or `SubTabs` panel (the innermost panel), otherwise the
 list of the full citations, each once, in the order of first appearance across the scope's sections in document order;
 inline `Cite` links stay in the text. `DocPage` and each rendered tab panel provide the scope (`DocRefsScope`, exported
 with `DocReferences` and `firstAppearance`); `ReferenceList` stays exported but is superseded and reports itself.
-`wide` for a page with a vertical sub-tab list. Text blocks (paragraphs, list items, callouts) take the full width of
+`DocPage` always uses `.page-body.wide`; its retained `wide` prop is a compatibility no-op. All documentation routes,
+including Introduction, use the available page width owned by the shell (ADR-0017, amended 2026-10-13).
+Text blocks (paragraphs, list items, callouts) take the full width of
 the document column (0.11.0; before it a 78-character cap left a wide page's text at the left); captions keep a
-`--measure-text` line, centred under their figure; the page body of a prose route keeps its max width and is centred.
+`--measure-text` line, centred under their figure. A prose route is not capped to the historical 1200 px column.
 Figures, tables and grids (`.two-col`, `.fig-row`, `.def-grid`) take the width. `Equation` requires a caption that
 defines its symbols; `Cite` requires a DOI or URL.
 
@@ -315,7 +317,9 @@ Since 0.26.0 the band is reported only for a settled layout: every card measured
 layout unchanged for one frame. A height measured in an earlier layout (a stage still 0 px wide when a story step mounts, a card
 out of layout) is never turned into a band, so `onLayout` fires once per real change and `--caos-callout-band` never shows a
 transient value; the property is unset until the first settled layout (read it with a fallback, `var(--caos-callout-band, 0px)`)
-and then holds the last settled band. A product that held the band itself until it stopped moving drops that hold. The card
+and then holds the last settled band. Current cards are measured at their assigned widths before paint when the content
+changes. Cards and leaders stay hidden while a current box is unavailable, and a previously settled band still reserves
+drawing space. Font and other card size changes are observed, and reduced motion disables callout layout transitions. The card
 draws its value on its own row under the eyebrow (the trend glyph keeps its column), so the eyebrow has the card's whole width
 and need not be shortened to fit beside the value.
 
