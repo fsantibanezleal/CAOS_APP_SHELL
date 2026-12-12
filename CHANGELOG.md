@@ -11,6 +11,8 @@
 - On phones, filling PlotCard figures contain every drawing region while preserving the mobile body-height clamp and the existing parent scroll owner. G6 measures direct-region containment so an oversized body cannot evade its frame check (issue #259, SHW-075, SHG-101).
 - Component fixtures serve the exact locked KaTeX CSS and fonts with correct MIME and explicit missing-resource refusal. Equation checks require loaded font faces and reject fallback-only or wrong-MIME evidence; supported document navigation and existing layout thresholds are retained (issue #269, SHR-006). This correction does not establish the cause of an earlier navigation timeout.
 
+- Component-fixture failures preserve their original error and attempt cleanup once for every known owned page, including initialization and paired acquisition, with explicit incomplete states and bounded public-fixture lifecycle metadata (issue #272, SHR-008). Collector storage uses fixed circular slots with fresh events and unchanged chronological evidence; fixed classifiers are shared without changing URL/privacy semantics. Final metadata includes observation teardown and clock loss without inferring a page leak; invalid clocks cannot extend the administrative wait. Successful browser options, assertions and deadlines are unchanged; this does not establish the cause of an initial navigation stall.
+
 ### Adoption
 
 - Pin 0.26.5 exactly and rerun the complete installed-package gate. Products using `contain` with `immersiveRoutes` receive the tablet containment correction without a local CSS override.

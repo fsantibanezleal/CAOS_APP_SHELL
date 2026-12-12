@@ -1,3 +1,4 @@
+import { withFixturePages, type FixturePageOwner } from './fixture-lifecycle';
 import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
@@ -198,8 +199,8 @@ const SPY = `
   CanvasRenderingContext2D.prototype.fillText = function (t, x, y) { window.__texts.push(String(t)); return fill.apply(this, arguments); };
 `;
 
-async function open(form: string, extra = ''): Promise<{ page: Page; errors: string[] }> {
-  const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
+async function open(owner: FixturePageOwner, form: string, extra = ''): Promise<{ page: Page; errors: string[] }> {
+  const page = owner.own(await browser.newPage({ viewport: { width: 900, height: 700 } }));
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(SPY);
@@ -255,309 +256,320 @@ const runs = (page: Page, token: string) => page.evaluate(`(${RUNS})(${JSON.stri
 
 // ---- named ticks -----------------------------------------------------------------------------------------------------
 
-test('named ticks: the x axis shows exactly the three names, none of 0, 1, 2 and no other tick', async () => {
-  const { page, errors } = await open('ticks');
-  try {
-    const host = page.locator('.caos-chart');
-    assert.equal(await host.getAttribute('data-x-tick-labels'), 'random|deduplicated|site held out');
-    assert.equal(await host.getAttribute('data-ticks-x'), '3');
-    assert.equal(await host.getAttribute('data-ticks-repeat'), '0', 'the labels never repeat');
-    const texts = (await page.evaluate('window.__texts')) as string[];
-    for (const name of ['random', 'deduplicated', 'site held out']) assert.ok(texts.includes(name), `${name} is drawn: ${[...new Set(texts)]}`);
-    // the x axis draws no number: the y axis ticks at 10, 20, 30 and 40, so a bare 0, 1 or 2 would be an x tick
-    for (const bare of ['0', '1', '2', '0.5', '1.5', '-0.5', '2.5']) assert.ok(!texts.includes(bare), `no x tick reads ${bare}`);
-    assert.deepEqual(errors, []);
-  } finally {
-    await page.close();
-  }
+test('named ticks: the x axis shows exactly the three names, none of 0, 1, 2 and no other tick', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const { page, errors } = await open(owner, 'ticks');
+    {
+      const host = page.locator('.caos-chart');
+      assert.equal(await host.getAttribute('data-x-tick-labels'), 'random|deduplicated|site held out');
+      assert.equal(await host.getAttribute('data-ticks-x'), '3');
+      assert.equal(await host.getAttribute('data-ticks-repeat'), '0', 'the labels never repeat');
+      const texts = (await page.evaluate('window.__texts')) as string[];
+      for (const name of ['random', 'deduplicated', 'site held out']) assert.ok(texts.includes(name), `${name} is drawn: ${[...new Set(texts)]}`);
+      // the x axis draws no number: the y axis ticks at 10, 20, 30 and 40, so a bare 0, 1 or 2 would be an x tick
+      for (const bare of ['0', '1', '2', '0.5', '1.5', '-0.5', '2.5']) assert.ok(!texts.includes(bare), `no x tick reads ${bare}`);
+      assert.deepEqual(errors, []);
+    }
+    await owner.close(page);
+  });
 });
 
-test('named ticks: the labels follow the page language, the readout names the x by its tick and not by a number', async () => {
-  const { page, errors } = await open('ticks', '&lang=es');
-  try {
-    const host = page.locator('.caos-chart');
-    assert.equal(await host.getAttribute('data-x-tick-labels'), 'aleatorio|deduplicado|sitio retenido');
-    const over = (await page.locator('.u-over').boundingBox())!;
-    // x runs -0.5 to 2.5 (the given range): the tick at 1 is at half the width
-    await page.mouse.move(over.x + over.width / 2, over.y + over.height / 2);
-    await page.waitForFunction(() => /deduplicado/.test(document.querySelector('.caos-chart-readout')!.textContent ?? ''));
-    const read = (await page.locator('.caos-chart-readout').textContent())!;
-    assert.match(read, /^Protocolo deduplicado/, read);
-    assert.ok(!/Protocolo 1\b/.test(read), `no number where a tick names the x: ${read}`);
-    await page.evaluate(`window.setLang('en')`);
-    await page.waitForFunction(() => document.querySelector('.caos-chart')!.getAttribute('data-x-tick-labels') === 'random|deduplicated|site held out');
-    assert.deepEqual(errors, []);
-  } finally {
-    await page.close();
-  }
+test('named ticks: the labels follow the page language, the readout names the x by its tick and not by a number', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const { page, errors } = await open(owner, 'ticks', '&lang=es');
+    {
+      const host = page.locator('.caos-chart');
+      assert.equal(await host.getAttribute('data-x-tick-labels'), 'aleatorio|deduplicado|sitio retenido');
+      const over = (await page.locator('.u-over').boundingBox())!;
+      // x runs -0.5 to 2.5 (the given range): the tick at 1 is at half the width
+      await page.mouse.move(over.x + over.width / 2, over.y + over.height / 2);
+      await page.waitForFunction(() => /deduplicado/.test(document.querySelector('.caos-chart-readout')!.textContent ?? ''));
+      const read = (await page.locator('.caos-chart-readout').textContent())!;
+      assert.match(read, /^Protocolo deduplicado/, read);
+      assert.ok(!/Protocolo 1\b/.test(read), `no number where a tick names the x: ${read}`);
+      await page.evaluate(`window.setLang('en')`);
+      await page.waitForFunction(() => document.querySelector('.caos-chart')!.getAttribute('data-x-tick-labels') === 'random|deduplicated|site held out');
+      assert.deepEqual(errors, []);
+    }
+    await owner.close(page);
+  });
 });
 
-test('x range: the end ticks sit inside the plot, a half step from its edges, so their names are not cut', async () => {
-  const { page, errors } = await open('ticks');
-  try {
-    const over = (await page.locator('.u-over').boundingBox())!;
-    // the range -0.5 to 2.5 puts tick 0 at a sixth of the width and tick 2 at five sixths
-    const model = await runs(page, '--color-accent');
-    assert.ok(model.length > 0);
-    const first = model[0][0];
-    const last = model[model.length - 1][1];
-    assert.ok(first > over.width * 0.1, `the first point sits well inside the left edge: ${first} of ${over.width}`);
-    assert.ok(last < over.width * 0.9, `the last point sits well inside the right edge: ${last} of ${over.width}`);
-    assert.deepEqual(errors, []);
-  } finally {
-    await page.close();
-  }
+test('x range: the end ticks sit inside the plot, a half step from its edges, so their names are not cut', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const { page, errors } = await open(owner, 'ticks');
+    {
+      const over = (await page.locator('.u-over').boundingBox())!;
+      // the range -0.5 to 2.5 puts tick 0 at a sixth of the width and tick 2 at five sixths
+      const model = await runs(page, '--color-accent');
+      assert.ok(model.length > 0);
+      const first = model[0][0];
+      const last = model[model.length - 1][1];
+      assert.ok(first > over.width * 0.1, `the first point sits well inside the left edge: ${first} of ${over.width}`);
+      assert.ok(last < over.width * 0.9, `the last point sits well inside the right edge: ${last} of ${over.width}`);
+      assert.deepEqual(errors, []);
+    }
+    await owner.close(page);
+  });
 });
 
-test('named ticks on a log x axis: only the ticks above 0 inside the range are drawn, in order', async () => {
-  const { page, errors } = await open('logticks');
-  try {
-    // the data run from 1 to 1000; the ticks 0.001 and 1e6 are outside the range
-    const labels = (await page.locator('.caos-chart').getAttribute('data-x-tick-labels'))!.split('|');
-    assert.deepEqual(labels, ['n1', 'n10', 'n100'], `${labels}`);
-    assert.deepEqual(errors, []);
-  } finally {
-    await page.close();
-  }
+test('named ticks on a log x axis: only the ticks above 0 inside the range are drawn, in order', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const { page, errors } = await open(owner, 'logticks');
+    {
+      // the data run from 1 to 1000; the ticks 0.001 and 1e6 are outside the range
+      const labels = (await page.locator('.caos-chart').getAttribute('data-x-tick-labels'))!.split('|');
+      assert.deepEqual(labels, ['n1', 'n10', 'n100'], `${labels}`);
+      assert.deepEqual(errors, []);
+    }
+    await owner.close(page);
+  });
 });
 
-test('an empty tick list leaves uPlot its own ticks, a list of one draws that one', async () => {
-  const plain = await open('plainticks');
-  try {
-    assert.equal(await plain.page.locator('.caos-chart').getAttribute('data-x-tick-labels'), null);
-    assert.ok(Number(await plain.page.locator('.caos-chart').getAttribute('data-ticks-x')) >= 2);
-    assert.deepEqual(plain.errors, []);
-  } finally {
-    await plain.page.close();
-  }
-  const one = await open('oneTick');
-  try {
-    assert.equal(await one.page.locator('.caos-chart').getAttribute('data-x-tick-labels'), 'deduplicated');
-    assert.equal(await one.page.locator('.caos-chart').getAttribute('data-ticks-x'), '1');
-    assert.deepEqual(one.errors, []);
-  } finally {
-    await one.page.close();
-  }
+test('an empty tick list leaves uPlot its own ticks, a list of one draws that one', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const plain = await open(owner, 'plainticks');
+    {
+      assert.equal(await plain.page.locator('.caos-chart').getAttribute('data-x-tick-labels'), null);
+      assert.ok(Number(await plain.page.locator('.caos-chart').getAttribute('data-ticks-x')) >= 2);
+      assert.deepEqual(plain.errors, []);
+    }
+    await owner.close(plain.page);
+    const one = await open(owner, 'oneTick');
+    {
+      assert.equal(await one.page.locator('.caos-chart').getAttribute('data-x-tick-labels'), 'deduplicated');
+      assert.equal(await one.page.locator('.caos-chart').getAttribute('data-ticks-x'), '1');
+      assert.deepEqual(one.errors, []);
+    }
+    await owner.close(one.page);
+  });
 });
 
 // ---- the solo key ----------------------------------------------------------------------------------------------------
 
-test('solo: Tab reaches the first key button, Enter solos it, Space releases it, the drawn pixels change and come back', async () => {
-  const { page, errors } = await open('solo');
-  try {
-    const buttons = page.locator('.caos-chart-key button');
-    assert.equal(await buttons.count(), 3);
-    for (let i = 0; i < 3; i++) assert.equal(await buttons.nth(i).getAttribute('aria-pressed'), 'false');
-    const rest = await hash(page);
-    // 0.19.0 (SHC-069): the plot is the first tab stop of a chart, the key follows it
-    await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(`document.activeElement.hasAttribute('data-chart-focus')`), true, 'Tab lands on the plot first');
-    await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(`document.activeElement.textContent`), 'Alpha', 'the next Tab lands on the first entry of the key');
-    await page.keyboard.press('Enter');
-    assert.equal(await buttons.nth(0).getAttribute('aria-pressed'), 'true');
-    assert.equal(await buttons.nth(1).getAttribute('aria-pressed'), 'false');
-    assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), '0');
-    const soloed = await hash(page);
-    assert.notEqual(soloed, rest, 'the others are dimmed, so the pixels change');
-    await page.keyboard.press('Space');
-    assert.equal(await buttons.nth(0).getAttribute('aria-pressed'), 'false');
-    assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), null);
-    assert.equal(await hash(page), rest, 'released: the chart is drawn as at rest');
-    assert.deepEqual(errors, []);
-  } finally {
-    await page.close();
-  }
+test('solo: Tab reaches the first key button, Enter solos it, Space releases it, the drawn pixels change and come back', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const { page, errors } = await open(owner, 'solo');
+    {
+      const buttons = page.locator('.caos-chart-key button');
+      assert.equal(await buttons.count(), 3);
+      for (let i = 0; i < 3; i++) assert.equal(await buttons.nth(i).getAttribute('aria-pressed'), 'false');
+      const rest = await hash(page);
+      // 0.19.0 (SHC-069): the plot is the first tab stop of a chart, the key follows it
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(`document.activeElement.hasAttribute('data-chart-focus')`), true, 'Tab lands on the plot first');
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(`document.activeElement.textContent`), 'Alpha', 'the next Tab lands on the first entry of the key');
+      await page.keyboard.press('Enter');
+      assert.equal(await buttons.nth(0).getAttribute('aria-pressed'), 'true');
+      assert.equal(await buttons.nth(1).getAttribute('aria-pressed'), 'false');
+      assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), '0');
+      const soloed = await hash(page);
+      assert.notEqual(soloed, rest, 'the others are dimmed, so the pixels change');
+      await page.keyboard.press('Space');
+      assert.equal(await buttons.nth(0).getAttribute('aria-pressed'), 'false');
+      assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), null);
+      assert.equal(await hash(page), rest, 'released: the chart is drawn as at rest');
+      assert.deepEqual(errors, []);
+    }
+    await owner.close(page);
+  });
 });
 
-test('solo: a click solos, a second click releases, a click on another entry moves the solo; the soloed line stays as drawn', async () => {
-  const { page, errors } = await open('solo');
-  try {
-    const buttons = page.locator('.caos-chart-key button');
-    const accent = await runs(page, '--color-accent');
-    const magenta = await runs(page, '--color-magenta');
-    assert.ok(accent.length > 0 && magenta.length > 0);
-    await buttons.nth(1).click();
-    assert.equal(await buttons.nth(1).getAttribute('aria-pressed'), 'true');
-    assert.equal((await runs(page, '--color-accent')).length, 0, 'Alpha is dimmed to 0.12, no pixel of its full colour is left');
-    assert.ok((await runs(page, '--color-magenta')).length > 0, 'Beta stays as drawn');
-    await buttons.nth(2).click();
-    assert.equal(await buttons.nth(1).getAttribute('aria-pressed'), 'false');
-    assert.equal(await buttons.nth(2).getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), '2');
-    assert.equal((await runs(page, '--color-magenta')).length, 0, 'Beta is dimmed in its turn');
-    await buttons.nth(2).click();
-    assert.equal(await buttons.nth(2).getAttribute('aria-pressed'), 'false');
-    assert.deepEqual(await runs(page, '--color-accent'), accent, 'released: Alpha is as at rest');
-    assert.deepEqual(errors, []);
-  } finally {
-    await page.close();
-  }
+test('solo: a click solos, a second click releases, a click on another entry moves the solo; the soloed line stays as drawn', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const { page, errors } = await open(owner, 'solo');
+    {
+      const buttons = page.locator('.caos-chart-key button');
+      const accent = await runs(page, '--color-accent');
+      const magenta = await runs(page, '--color-magenta');
+      assert.ok(accent.length > 0 && magenta.length > 0);
+      await buttons.nth(1).click();
+      assert.equal(await buttons.nth(1).getAttribute('aria-pressed'), 'true');
+      assert.equal((await runs(page, '--color-accent')).length, 0, 'Alpha is dimmed to 0.12, no pixel of its full colour is left');
+      assert.ok((await runs(page, '--color-magenta')).length > 0, 'Beta stays as drawn');
+      await buttons.nth(2).click();
+      assert.equal(await buttons.nth(1).getAttribute('aria-pressed'), 'false');
+      assert.equal(await buttons.nth(2).getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), '2');
+      assert.equal((await runs(page, '--color-magenta')).length, 0, 'Beta is dimmed in its turn');
+      await buttons.nth(2).click();
+      assert.equal(await buttons.nth(2).getAttribute('aria-pressed'), 'false');
+      assert.deepEqual(await runs(page, '--color-accent'), accent, 'released: Alpha is as at rest');
+      assert.deepEqual(errors, []);
+    }
+    await owner.close(page);
+  });
 });
 
-test('solo: a press redraws the chart, never rebuilds it: the canvas, the cursor readout and a dragged line survive', async () => {
-  const { page, errors } = await open('sdrag');
-  try {
-    await page.evaluate(`window.__canvas = document.querySelector('.caos-chart canvas'); window.__handle = document.querySelector('[data-y-handle]');`);
-    // the reader holds a line at 3 with the keyboard, and the pointer rests on the chart
-    const handle = page.locator('[data-y-handle="0"]');
-    await handle.focus();
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    const held = await handle.getAttribute('aria-valuenow');
-    assert.equal(held, '3');
-    const over = (await page.locator('.u-over').boundingBox())!;
-    await page.mouse.move(over.x + over.width / 2, over.y + over.height / 4);
-    await page.waitForFunction(() => /Alpha/.test(document.querySelector('.caos-chart-readout')!.textContent ?? ''));
-    const readout = await page.locator('.caos-chart-readout').textContent();
-    const before = await hash(page);
-    await page.locator('.caos-chart-key button').nth(1).focus();
-    await page.keyboard.press('Enter');
-    assert.equal(await page.locator('.caos-chart-key button').nth(1).getAttribute('aria-pressed'), 'true');
-    assert.notEqual(await hash(page), before);
-    assert.equal(await page.evaluate(`window.__canvas === document.querySelector('.caos-chart canvas')`), true, 'the same canvas: not rebuilt');
-    assert.equal(await page.evaluate(`window.__handle === document.querySelector('[data-y-handle]')`), true, 'the same handle: the drag state survives');
-    assert.equal(await handle.getAttribute('aria-valuenow'), held);
-    assert.equal(await page.locator('.caos-chart-readout').textContent(), readout, 'the cursor readout survives');
-    // the line still moves, with the key soloed
-    await handle.focus();
-    await page.keyboard.press('ArrowUp');
-    assert.equal(await handle.getAttribute('aria-valuenow'), '3.5');
-    assert.equal(await page.locator('.caos-chart-key button').nth(1).getAttribute('aria-pressed'), 'true');
-    assert.deepEqual(errors, []);
-  } finally {
-    await page.close();
-  }
+test('solo: a press redraws the chart, never rebuilds it: the canvas, the cursor readout and a dragged line survive', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const { page, errors } = await open(owner, 'sdrag');
+    {
+      await page.evaluate(`window.__canvas = document.querySelector('.caos-chart canvas'); window.__handle = document.querySelector('[data-y-handle]');`);
+      // the reader holds a line at 3 with the keyboard, and the pointer rests on the chart
+      const handle = page.locator('[data-y-handle="0"]');
+      await handle.focus();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      const held = await handle.getAttribute('aria-valuenow');
+      assert.equal(held, '3');
+      const over = (await page.locator('.u-over').boundingBox())!;
+      await page.mouse.move(over.x + over.width / 2, over.y + over.height / 4);
+      await page.waitForFunction(() => /Alpha/.test(document.querySelector('.caos-chart-readout')!.textContent ?? ''));
+      const readout = await page.locator('.caos-chart-readout').textContent();
+      const before = await hash(page);
+      await page.locator('.caos-chart-key button').nth(1).focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await page.locator('.caos-chart-key button').nth(1).getAttribute('aria-pressed'), 'true');
+      assert.notEqual(await hash(page), before);
+      assert.equal(await page.evaluate(`window.__canvas === document.querySelector('.caos-chart canvas')`), true, 'the same canvas: not rebuilt');
+      assert.equal(await page.evaluate(`window.__handle === document.querySelector('[data-y-handle]')`), true, 'the same handle: the drag state survives');
+      assert.equal(await handle.getAttribute('aria-valuenow'), held);
+      assert.equal(await page.locator('.caos-chart-readout').textContent(), readout, 'the cursor readout survives');
+      // the line still moves, with the key soloed
+      await handle.focus();
+      await page.keyboard.press('ArrowUp');
+      assert.equal(await handle.getAttribute('aria-valuenow'), '3.5');
+      assert.equal(await page.locator('.caos-chart-key button').nth(1).getAttribute('aria-pressed'), 'true');
+      assert.deepEqual(errors, []);
+    }
+    await owner.close(page);
+  });
 });
 
-test('solo: with an overlay the points are dimmed by another line and the line by the overlay; one series still toggles', async () => {
-  const { page, errors } = await open('soverlay');
-  try {
-    const buttons = page.locator('.caos-chart-key button');
-    assert.equal(await buttons.count(), 2);
-    assert.ok((await runs(page, '--color-bad')).length > 0, 'the cases are drawn');
-    await buttons.nth(0).click();
-    assert.equal((await runs(page, '--color-bad')).length, 0, 'the cases are dimmed when the line is soloed');
-    await buttons.nth(1).click();
-    assert.equal((await runs(page, '--color-accent')).length, 0, 'the line is dimmed when the cases are soloed');
-    assert.ok((await runs(page, '--color-bad')).length > 0, 'the cases stay as drawn');
-    assert.equal(await page.locator('.caos-chart').getAttribute('data-overlay-drawn'), '2');
-    assert.deepEqual(errors, []);
-  } finally {
-    await page.close();
-  }
-  const one = await open('sone');
-  try {
-    const b = one.page.locator('.caos-chart-key button');
-    assert.equal(await b.count(), 1);
-    const rest = await hash(one.page);
-    await b.click();
-    assert.equal(await b.getAttribute('aria-pressed'), 'true');
-    assert.equal(await hash(one.page), rest, 'one series: nothing to dim');
-    await b.click();
-    assert.equal(await b.getAttribute('aria-pressed'), 'false');
-    assert.deepEqual(one.errors, []);
-  } finally {
-    await one.page.close();
-  }
+test('solo: with an overlay the points are dimmed by another line and the line by the overlay; one series still toggles', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const { page, errors } = await open(owner, 'soverlay');
+    {
+      const buttons = page.locator('.caos-chart-key button');
+      assert.equal(await buttons.count(), 2);
+      assert.ok((await runs(page, '--color-bad')).length > 0, 'the cases are drawn');
+      await buttons.nth(0).click();
+      assert.equal((await runs(page, '--color-bad')).length, 0, 'the cases are dimmed when the line is soloed');
+      await buttons.nth(1).click();
+      assert.equal((await runs(page, '--color-accent')).length, 0, 'the line is dimmed when the cases are soloed');
+      assert.ok((await runs(page, '--color-bad')).length > 0, 'the cases stay as drawn');
+      assert.equal(await page.locator('.caos-chart').getAttribute('data-overlay-drawn'), '2');
+      assert.deepEqual(errors, []);
+    }
+    await owner.close(page);
+    const one = await open(owner, 'sone');
+    {
+      const b = one.page.locator('.caos-chart-key button');
+      assert.equal(await b.count(), 1);
+      const rest = await hash(one.page);
+      await b.click();
+      assert.equal(await b.getAttribute('aria-pressed'), 'true');
+      assert.equal(await hash(one.page), rest, 'one series: nothing to dim');
+      await b.click();
+      assert.equal(await b.getAttribute('aria-pressed'), 'false');
+      assert.deepEqual(one.errors, []);
+    }
+    await owner.close(one.page);
+  });
 });
 
-test('solo: the solo survives a theme and a language change, and the key reads in the page language', async () => {
-  const { page, errors } = await open('ticks', '');
-  await page.close();
-  const solo = await open('solo');
-  try {
-    const buttons = solo.page.locator('.caos-chart-key button');
-    await buttons.nth(2).click();
-    await solo.page.evaluate(`window.setTheme('dark')`);
-    await solo.page.waitForSelector('html[data-theme="dark"]');
-    await solo.page.waitForFunction(() => document.querySelector('.caos-chart')!.getAttribute('data-solo') === '2');
-    assert.equal((await runs(solo.page, '--color-accent')).length, 0, 'Alpha is dimmed after the theme change alone');
-    assert.ok((await runs(solo.page, '--color-accent-2')).length > 0, 'Gamma is drawn after the theme change alone');
-    await solo.page.evaluate(`window.setLang('es')`);
-    await solo.page.waitForFunction(() => document.querySelector('.caos-chart-legend')!.getAttribute('aria-label') === 'Series del gráfico');
-    assert.equal(await buttons.nth(2).getAttribute('aria-pressed'), 'true', 'still soloed after both changes');
-    assert.equal(await solo.page.locator('.caos-chart').getAttribute('data-solo'), '2');
-    // and still drawn soloed: Alpha and Beta dimmed to 0.12 (no pixel of their full colour), Gamma as drawn
-    assert.equal((await runs(solo.page, '--color-accent')).length, 0, 'Alpha is still dimmed after the theme and language changes');
-    assert.equal((await runs(solo.page, '--color-magenta')).length, 0, 'Beta is still dimmed after the theme and language changes');
-    assert.ok((await runs(solo.page, '--color-accent-2')).length > 0, 'Gamma is still drawn as given');
-    assert.ok(errors.length === 0 && solo.errors.length === 0, `${errors} ${solo.errors}`);
-  } finally {
-    await solo.page.close();
-  }
+test('solo: the solo survives a theme and a language change, and the key reads in the page language', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const { page, errors } = await open(owner, 'ticks', '');
+    await owner.close(page);
+    const solo = await open(owner, 'solo');
+    {
+      const buttons = solo.page.locator('.caos-chart-key button');
+      await buttons.nth(2).click();
+      await solo.page.evaluate(`window.setTheme('dark')`);
+      await solo.page.waitForSelector('html[data-theme="dark"]');
+      await solo.page.waitForFunction(() => document.querySelector('.caos-chart')!.getAttribute('data-solo') === '2');
+      assert.equal((await runs(solo.page, '--color-accent')).length, 0, 'Alpha is dimmed after the theme change alone');
+      assert.ok((await runs(solo.page, '--color-accent-2')).length > 0, 'Gamma is drawn after the theme change alone');
+      await solo.page.evaluate(`window.setLang('es')`);
+      await solo.page.waitForFunction(() => document.querySelector('.caos-chart-legend')!.getAttribute('aria-label') === 'Series del gráfico');
+      assert.equal(await buttons.nth(2).getAttribute('aria-pressed'), 'true', 'still soloed after both changes');
+      assert.equal(await solo.page.locator('.caos-chart').getAttribute('data-solo'), '2');
+      // and still drawn soloed: Alpha and Beta dimmed to 0.12 (no pixel of their full colour), Gamma as drawn
+      assert.equal((await runs(solo.page, '--color-accent')).length, 0, 'Alpha is still dimmed after the theme and language changes');
+      assert.equal((await runs(solo.page, '--color-magenta')).length, 0, 'Beta is still dimmed after the theme and language changes');
+      assert.ok((await runs(solo.page, '--color-accent-2')).length > 0, 'Gamma is still drawn as given');
+      assert.ok(errors.length === 0 && solo.errors.length === 0, `${errors} ${solo.errors}`);
+    }
+    await owner.close(solo.page);
+  });
 });
 
-test('a chart without the solo option has a key that is not interactive, as in 0.17.0', async () => {
-  const { page, errors } = await open('plain');
-  try {
-    assert.equal(await page.locator('.caos-chart-key').count(), 3);
-    assert.equal(await page.locator('.caos-chart-key button').count(), 0);
-    assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), null);
-    assert.equal(await page.locator('.caos-chart').getAttribute('data-x-tick-labels'), null);
-    assert.deepEqual(errors, []);
-  } finally {
-    await page.close();
-  }
+test('a chart without the solo option has a key that is not interactive, as in 0.17.0', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const { page, errors } = await open(owner, 'plain');
+    {
+      assert.equal(await page.locator('.caos-chart-key').count(), 3);
+      assert.equal(await page.locator('.caos-chart-key button').count(), 0);
+      assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), null);
+      assert.equal(await page.locator('.caos-chart').getAttribute('data-x-tick-labels'), null);
+      assert.deepEqual(errors, []);
+    }
+    await owner.close(page);
+  });
 });
 
 // ---- dots ----------------------------------------------------------------------------------------------------------
 
-test('dots: a short line with dots draws one at each value and none at a null; without the option none is drawn', async () => {
-  const on = await open('dots');
-  try {
-    // the values 4, null, 7, null, 9: three dots, and a null between each, so no line joins them
-    const dots = await runs(on.page, '--color-accent');
-    assert.equal(dots.length, 3, `three dots, one per value: ${JSON.stringify(dots)}`);
-    for (const [a, b] of dots) assert.ok(b - a >= 2 && b - a <= 10, `a dot is about 5 px wide: ${b - a}`);
-    assert.deepEqual(on.errors, []);
-  } finally {
-    await on.page.close();
-  }
-  const off = await open('dots', '&dots=0');
-  try {
-    assert.equal((await runs(off.page, '--color-accent')).length, 0, 'off by default: an isolated value draws nothing');
-  } finally {
-    await off.page.close();
-  }
+test('dots: a short line with dots draws one at each value and none at a null; without the option none is drawn', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const on = await open(owner, 'dots');
+    {
+      // the values 4, null, 7, null, 9: three dots, and a null between each, so no line joins them
+      const dots = await runs(on.page, '--color-accent');
+      assert.equal(dots.length, 3, `three dots, one per value: ${JSON.stringify(dots)}`);
+      for (const [a, b] of dots) assert.ok(b - a >= 2 && b - a <= 10, `a dot is about 5 px wide: ${b - a}`);
+      assert.deepEqual(on.errors, []);
+    }
+    await owner.close(on.page);
+    const off = await open(owner, 'dots', '&dots=0');
+    {
+      assert.equal((await runs(off.page, '--color-accent')).length, 0, 'off by default: an isolated value draws nothing');
+    }
+    await owner.close(off.page);
+  });
 });
 
-test('dots: a line of 40 values or more is drawn with dots when the option is given, and without them when it is not', async () => {
-  const on = await open('dotslong');
-  const off = await open('dotslong', '&dots=0');
-  try {
-    assert.notEqual(await hash(on.page), await hash(off.page), 'the dots change the drawing');
-    assert.deepEqual(on.errors, []);
-  } finally {
-    await on.page.close();
-    await off.page.close();
-  }
+test('dots: a line of 40 values or more is drawn with dots when the option is given, and without them when it is not', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const on = await open(owner, 'dotslong');
+    const off = await open(owner, 'dotslong', '&dots=0');
+    {
+      assert.notEqual(await hash(on.page), await hash(off.page), 'the dots change the drawing');
+      assert.deepEqual(on.errors, []);
+    }
+    await owner.close(on.page);
+    await owner.close(off.page);
+  });
 });
 
 // ---- an unlabelled reference line ------------------------------------------------------------------------------------
 
-test('an unlabelled reference line is drawn in the warn colour and writes no text; the labelled lines keep their labels', async () => {
-  const bare = await open('unlabelled');
-  const named = await open('unlabelled', '&label=1');
-  try {
-    const bareTexts = (await bare.page.evaluate('window.__texts')) as string[];
-    const namedTexts = (await named.page.evaluate('window.__texts')) as string[];
-    assert.ok(bareTexts.includes('level'), 'the labelled line keeps its label');
-    assert.ok(!bareTexts.includes('zero line'));
-    assert.ok(namedTexts.includes('zero line'));
-    // the named chart wrote the label and nothing else more: the unlabelled line writes no text at all
-    const extra = [...new Set(namedTexts)].filter((t) => !new Set(bareTexts).has(t));
-    assert.deepEqual(extra, ['zero line']);
-    assert.equal(await bare.page.locator('.caos-chart').getAttribute('data-y-marks'), '2');
-    // the line is still there (off the grid, whose lines would blend with it): warn pixels across the plot
-    const rows = (await bare.page.evaluate(`(${RUNS})('--color-warn')`)) as [number, number][];
-    assert.ok(rows.length > 0, 'the unlabelled line is drawn');
-    assert.deepEqual(bare.errors, []);
-    assert.deepEqual(named.errors, []);
-  } finally {
-    await bare.page.close();
-    await named.page.close();
-  }
+test('an unlabelled reference line is drawn in the warn colour and writes no text; the labelled lines keep their labels', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const bare = await open(owner, 'unlabelled');
+    const named = await open(owner, 'unlabelled', '&label=1');
+    {
+      const bareTexts = (await bare.page.evaluate('window.__texts')) as string[];
+      const namedTexts = (await named.page.evaluate('window.__texts')) as string[];
+      assert.ok(bareTexts.includes('level'), 'the labelled line keeps its label');
+      assert.ok(!bareTexts.includes('zero line'));
+      assert.ok(namedTexts.includes('zero line'));
+      // the named chart wrote the label and nothing else more: the unlabelled line writes no text at all
+      const extra = [...new Set(namedTexts)].filter((t) => !new Set(bareTexts).has(t));
+      assert.deepEqual(extra, ['zero line']);
+      assert.equal(await bare.page.locator('.caos-chart').getAttribute('data-y-marks'), '2');
+      // the line is still there (off the grid, whose lines would blend with it): warn pixels across the plot
+      const rows = (await bare.page.evaluate(`(${RUNS})('--color-warn')`)) as [number, number][];
+      assert.ok(rows.length > 0, 'the unlabelled line is drawn');
+      assert.deepEqual(bare.errors, []);
+      assert.deepEqual(named.errors, []);
+    }
+    await owner.close(bare.page);
+    await owner.close(named.page);
+  });
 });
 
 // ---- the fix round of 0.18.0 (review of 2026-10-20) ----------------------------------------------------------------
@@ -566,87 +578,92 @@ const pressed = (page: Page) => page.evaluate(`[...document.querySelectorAll('.c
 const setSeries = (page: Page, list: { id?: string; label: string }[]) => page.evaluate(`window.setSeries(${JSON.stringify(list)})`);
 const NB = /\u00a0/g;
 
-test('solo is held by the series, not by its position: dropping another series keeps it, dropping it releases it, restoring does not re-solo', async () => {
-  const { page, errors } = await open('soloseries');
-  try {
-    await page.locator('.caos-chart-key button').nth(1).click();
-    assert.deepEqual(await pressed(page), ['Alpha:false', 'Beta:true', 'Gamma:false']);
-    await setSeries(page, [{ label: 'Beta' }, { label: 'Gamma' }]);
-    await page.waitForFunction(() => document.querySelectorAll('.caos-chart-key button').length === 2);
-    assert.deepEqual(await pressed(page), ['Beta:true', 'Gamma:false'], 'Beta is still the soloed one');
-    assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), '0');
-    await setSeries(page, [{ label: 'Gamma' }]);
-    await page.waitForFunction(() => document.querySelectorAll('.caos-chart-key button').length === 1);
-    assert.deepEqual(await pressed(page), ['Gamma:false'], 'the series that was soloed left: the solo is released, no other shows pressed');
-    assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), null);
-    await setSeries(page, [{ label: 'Alpha' }, { label: 'Beta' }, { label: 'Gamma' }]);
-    await page.waitForFunction(() => document.querySelectorAll('.caos-chart-key button').length === 3);
-    assert.deepEqual(await pressed(page), ['Alpha:false', 'Beta:false', 'Gamma:false'], 'restored: not soloed again');
-    assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), null);
-    assert.deepEqual(errors, []);
-  } finally {
-    await page.close();
-  }
+test('solo is held by the series, not by its position: dropping another series keeps it, dropping it releases it, restoring does not re-solo', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const { page, errors } = await open(owner, 'soloseries');
+    {
+      await page.locator('.caos-chart-key button').nth(1).click();
+      assert.deepEqual(await pressed(page), ['Alpha:false', 'Beta:true', 'Gamma:false']);
+      await setSeries(page, [{ label: 'Beta' }, { label: 'Gamma' }]);
+      await page.waitForFunction(() => document.querySelectorAll('.caos-chart-key button').length === 2);
+      assert.deepEqual(await pressed(page), ['Beta:true', 'Gamma:false'], 'Beta is still the soloed one');
+      assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), '0');
+      await setSeries(page, [{ label: 'Gamma' }]);
+      await page.waitForFunction(() => document.querySelectorAll('.caos-chart-key button').length === 1);
+      assert.deepEqual(await pressed(page), ['Gamma:false'], 'the series that was soloed left: the solo is released, no other shows pressed');
+      assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), null);
+      await setSeries(page, [{ label: 'Alpha' }, { label: 'Beta' }, { label: 'Gamma' }]);
+      await page.waitForFunction(() => document.querySelectorAll('.caos-chart-key button').length === 3);
+      assert.deepEqual(await pressed(page), ['Alpha:false', 'Beta:false', 'Gamma:false'], 'restored: not soloed again');
+      assert.equal(await page.locator('.caos-chart').getAttribute('data-solo'), null);
+      assert.deepEqual(errors, []);
+    }
+    await owner.close(page);
+  });
 });
 
-test('solo: a series with an id keeps the solo when its label changes or its position moves', async () => {
-  const { page, errors } = await open('soloseries', '&ids=1');
-  try {
-    await page.locator('.caos-chart-key button').nth(2).click();
-    await setSeries(page, [{ id: 'id0', label: 'Alpha 2' }, { id: 'id1', label: 'Beta 2' }, { id: 'id2', label: 'Gamma 2' }]);
-    await page.waitForFunction(() => /Gamma 2/.test(document.querySelector('.caos-chart-legend')?.textContent ?? ''));
-    assert.deepEqual(await pressed(page), ['Alpha 2:false', 'Beta 2:false', 'Gamma 2:true']);
-    await setSeries(page, [{ id: 'id2', label: 'Gamma 2' }, { id: 'id0', label: 'Alpha 2' }]);
-    await page.waitForFunction(() => document.querySelectorAll('.caos-chart-key button').length === 2);
-    assert.deepEqual(await pressed(page), ['Gamma 2:true', 'Alpha 2:false'], 'the id follows the series when the order changes');
-    assert.deepEqual(errors, []);
-  } finally {
-    await page.close();
-  }
+test('solo: a series with an id keeps the solo when its label changes or its position moves', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const { page, errors } = await open(owner, 'soloseries', '&ids=1');
+    {
+      await page.locator('.caos-chart-key button').nth(2).click();
+      await setSeries(page, [{ id: 'id0', label: 'Alpha 2' }, { id: 'id1', label: 'Beta 2' }, { id: 'id2', label: 'Gamma 2' }]);
+      await page.waitForFunction(() => /Gamma 2/.test(document.querySelector('.caos-chart-legend')?.textContent ?? ''));
+      assert.deepEqual(await pressed(page), ['Alpha 2:false', 'Beta 2:false', 'Gamma 2:true']);
+      await setSeries(page, [{ id: 'id2', label: 'Gamma 2' }, { id: 'id0', label: 'Alpha 2' }]);
+      await page.waitForFunction(() => document.querySelectorAll('.caos-chart-key button').length === 2);
+      assert.deepEqual(await pressed(page), ['Gamma 2:true', 'Alpha 2:false'], 'the id follows the series when the order changes');
+      assert.deepEqual(errors, []);
+    }
+    await owner.close(page);
+  });
 });
 
-test('named ticks: the host drops its tick labels when the ticks go away', async () => {
-  const { page, errors } = await open('toggleticks');
-  try {
-    const host = page.locator('.caos-chart');
-    assert.equal(await host.getAttribute('data-x-tick-labels'), 'random|deduplicated|site held out');
-    await page.evaluate(`window.setTicks(false)`);
-    await page.waitForFunction(() => document.querySelector('.caos-chart')!.getAttribute('data-x-tick-labels') === null);
-    await page.evaluate(`window.setTicks(true)`);
-    await page.waitForFunction(() => document.querySelector('.caos-chart')!.getAttribute('data-x-tick-labels') !== null);
-    assert.deepEqual(errors, []);
-  } finally {
-    await page.close();
-  }
+test('named ticks: the host drops its tick labels when the ticks go away', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const { page, errors } = await open(owner, 'toggleticks');
+    {
+      const host = page.locator('.caos-chart');
+      assert.equal(await host.getAttribute('data-x-tick-labels'), 'random|deduplicated|site held out');
+      await page.evaluate(`window.setTicks(false)`);
+      await page.waitForFunction(() => document.querySelector('.caos-chart')!.getAttribute('data-x-tick-labels') === null);
+      await page.evaluate(`window.setTicks(true)`);
+      await page.waitForFunction(() => document.querySelector('.caos-chart')!.getAttribute('data-x-tick-labels') !== null);
+      assert.deepEqual(errors, []);
+    }
+    await owner.close(page);
+  });
 });
 
 for (const lang of ['en', 'es'] as const) {
-  test(`an unlabelled draggable line names itself to a screen reader and says its value (${lang})`, async () => {
-    const { page, errors } = await open('drag1', `&lang=${lang}`);
-    try {
-      const h = page.locator('[data-y-handle="0"]');
-      assert.equal(await h.getAttribute('aria-label'), lang === 'es' ? 'Línea de referencia' : 'Reference line');
-      assert.equal((await h.getAttribute('aria-valuetext'))!.replace(NB, ' '), '60 %');
-      await h.focus();
-      await page.keyboard.press('ArrowUp');
-      assert.equal((await h.getAttribute('aria-valuetext'))!.replace(NB, ' '), '61 %');
-      assert.deepEqual(errors, []);
-    } finally {
-      await page.close();
-    }
-  });
+  test(`an unlabelled draggable line names itself to a screen reader and says its value (${lang})`, async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+      const { page, errors } = await open(owner, 'drag1', `&lang=${lang}`);
+      {
+        const h = page.locator('[data-y-handle="0"]');
+        assert.equal(await h.getAttribute('aria-label'), lang === 'es' ? 'Línea de referencia' : 'Reference line');
+        assert.equal((await h.getAttribute('aria-valuetext'))!.replace(NB, ' '), '60 %');
+        await h.focus();
+        await page.keyboard.press('ArrowUp');
+        assert.equal((await h.getAttribute('aria-valuetext'))!.replace(NB, ' '), '61 %');
+        assert.deepEqual(errors, []);
+      }
+      await owner.close(page);
+    });
+});
 
-  test(`several unlabelled draggable lines get distinct names (${lang})`, async () => {
-    const { page, errors } = await open('drag2', `&lang=${lang}`);
-    try {
-      const base = lang === 'es' ? 'Línea de referencia' : 'Reference line';
-      const names = await page.evaluate(`[...document.querySelectorAll('[data-y-handle]')].map((h) => h.getAttribute('aria-label'))`);
-      assert.deepEqual(names, [base + ' 1', base + ' 2']);
-      const texts = (await page.evaluate(`[...document.querySelectorAll('[data-y-handle]')].map((h) => h.getAttribute('aria-valuetext'))`)) as string[];
-      assert.deepEqual(texts.map((t) => t.replace(NB, ' ')), ['60 %', '30 %']);
-      assert.deepEqual(errors, []);
-    } finally {
-      await page.close();
-    }
-  });
+  test(`several unlabelled draggable lines get distinct names (${lang})`, async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+      const { page, errors } = await open(owner, 'drag2', `&lang=${lang}`);
+      {
+        const base = lang === 'es' ? 'Línea de referencia' : 'Reference line';
+        const names = await page.evaluate(`[...document.querySelectorAll('[data-y-handle]')].map((h) => h.getAttribute('aria-label'))`);
+        assert.deepEqual(names, [base + ' 1', base + ' 2']);
+        const texts = (await page.evaluate(`[...document.querySelectorAll('[data-y-handle]')].map((h) => h.getAttribute('aria-valuetext'))`)) as string[];
+        assert.deepEqual(texts.map((t) => t.replace(NB, ' ')), ['60 %', '30 %']);
+        assert.deepEqual(errors, []);
+      }
+      await owner.close(page);
+    });
+});
 }

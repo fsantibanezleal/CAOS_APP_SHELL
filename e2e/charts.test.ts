@@ -1,3 +1,4 @@
+import { withFixturePages } from './fixture-lifecycle';
 import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
@@ -50,34 +51,38 @@ before(async () => {
 after(async () => { await browser?.close(); await new Promise<void>((resolve) => server?.close(() => resolve())); });
 
 for (const lo of ['1e-124', '1e-300']) {
-  test(`a log x axis down to ${lo} draws without an error (known shell defect 31)`, async () => {
-    const page = await browser.newPage({ viewport: { width: 800, height: 480 } });
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${address}/?axis=x&lo=${lo}`);
-    await page.waitForSelector('.caos-chart[data-drawn="1"] canvas', { timeout: 10000 });
-    await page.waitForTimeout(300);
-    assert.deepEqual(errors, [], `page errors at ${lo}: ${errors.join(' | ')}`);
-    await page.close();
-  });
+  test(`a log x axis down to ${lo} draws without an error (known shell defect 31)`, async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+      const page = owner.own(await browser.newPage({ viewport: { width: 800, height: 480 } }));
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`${address}/?axis=x&lo=${lo}`);
+      await page.waitForSelector('.caos-chart[data-drawn="1"] canvas', { timeout: 10000 });
+      await page.waitForTimeout(300);
+      assert.deepEqual(errors, [], `page errors at ${lo}: ${errors.join(' | ')}`);
+      await owner.close(page);
+    });
+});
 }
 
 for (const lo of ['1e-5', '1e-22', '1e-23', '1e-124', '1e-300']) {
-  test(`a log axis down to ${lo} draws without an error (known shell defect 31)`, async () => {
-    const page = await browser.newPage({ viewport: { width: 800, height: 480 } });
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${address}/?lo=${lo}`);
-    await page.waitForSelector('.caos-chart[data-drawn="1"] canvas', { timeout: 10000 });
-    await page.waitForTimeout(300);
-    assert.deepEqual(errors, [], `page errors at ${lo}: ${errors.join(' | ')}`);
-    // Use the keyboard crosshair so every tested log range reads the same data point.
-    // A fixed pointer y can be far from every series when the log span changes by hundreds of decades.
-    await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-chart-focus')), true);
-    await page.keyboard.press('ArrowRight');
-    const read = await page.locator('.caos-chart-readout').textContent();
-    assert.match(read ?? '', /^Year 2000 · Reference test /, `the keyboard readout: ${read}`);
-    await page.close();
-  });
+  test(`a log axis down to ${lo} draws without an error (known shell defect 31)`, async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+      const page = owner.own(await browser.newPage({ viewport: { width: 800, height: 480 } }));
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`${address}/?lo=${lo}`);
+      await page.waitForSelector('.caos-chart[data-drawn="1"] canvas', { timeout: 10000 });
+      await page.waitForTimeout(300);
+      assert.deepEqual(errors, [], `page errors at ${lo}: ${errors.join(' | ')}`);
+      // Use the keyboard crosshair so every tested log range reads the same data point.
+      // A fixed pointer y can be far from every series when the log span changes by hundreds of decades.
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-chart-focus')), true);
+      await page.keyboard.press('ArrowRight');
+      const read = await page.locator('.caos-chart-readout').textContent();
+      assert.match(read ?? '', /^Year 2000 · Reference test /, `the keyboard readout: ${read}`);
+      await owner.close(page);
+    });
+});
 }
