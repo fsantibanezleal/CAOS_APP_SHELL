@@ -20,7 +20,7 @@ test('adversarial: workflow timeout ceiling refuses unsupported values', { timeo
   assert.ok(isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep), 'scratch must be outside the repository');
   const out = mkdtempSync(join(scratch, 'shell-ci-budget-'));
   const before = hash(guard);
-  const cases: Array<{ id: string; value?: string; exit: number }> = [
+  const cases: Array<{ id: string; value?: string; style?: string; exit: number }> = [
     { id: 'one-minute', value: '1', exit: 0 },
     { id: 'thirty-minutes', value: '30', exit: 0 },
     { id: 'missing-timeout', exit: 1 },
@@ -31,6 +31,14 @@ test('adversarial: workflow timeout ceiling refuses unsupported values', { timeo
     { id: 'quoted-number', value: '"30"', exit: 1 },
     { id: 'expression', value: '${{ 30 }}', exit: 1 },
     { id: 'not-a-number', value: 'NaN', exit: 1 },
+    { id: 'timeout-comment', value: '30 # literal limit', exit: 0 },
+    { id: 'duplicate-timeout', value: '30\n    timeout-minutes: 30', exit: 1 },
+    { id: 'commented-job-positive', value: '30', style: 'commented', exit: 0 },
+    { id: 'commented-job-over-limit', value: '75', style: 'commented', exit: 1 },
+    { id: 'inline-job-over-limit', value: '75', style: 'inline-job', exit: 1 },
+    { id: 'inline-jobs-over-limit', value: '75', style: 'inline-jobs', exit: 1 },
+    { id: 'quoted-job-over-limit', value: '75', style: 'quoted', exit: 1 },
+    { id: 'duplicate-job', value: '30', style: 'duplicate', exit: 1 },
   ];
   try {
     for (const item of cases) await t.test(item.id, () => {
@@ -38,9 +46,15 @@ test('adversarial: workflow timeout ceiling refuses unsupported values', { timeo
       const workflows = join(fixture, '.github/workflows');
       mkdirSync(workflows, { recursive: true });
       const timeout = item.value === undefined ? '' : `    timeout-minutes: ${item.value}\n`;
+      const job = '    runs-on: ubuntu-latest\n' + timeout + '    steps:\n      - run: echo checked\n';
+      let jobs = 'jobs:\n  check:\n' + job;
+      if (item.style === 'commented') jobs = 'jobs:\n  check: # actual job\n' + job;
+      if (item.style === 'quoted') jobs = 'jobs:\n  "check":\n' + job;
+      if (item.style === 'duplicate') jobs += '  check:\n' + job;
+      if (item.style === 'inline-job') jobs = `jobs:\n  check: {runs-on: ubuntu-latest, timeout-minutes: ${item.value}, steps: [{run: echo checked}]}\n`;
+      if (item.style === 'inline-jobs') jobs = `jobs: {check: {runs-on: ubuntu-latest, timeout-minutes: ${item.value}, steps: [{run: echo checked}]}}\n`;
       const yaml = 'name: Authored budget fixture\non:\n  push:\n    branches: [main, develop]\n'
-        + 'concurrency:\n  group: authored-fixture\n  cancel-in-progress: true\njobs:\n  check:\n'
-        + '    runs-on: ubuntu-latest\n' + timeout + '    steps:\n      - run: echo checked\n';
+        + 'concurrency:\n  group: authored-fixture\n  cancel-in-progress: true\n' + jobs;
       writeFileSync(join(workflows, 'ci.yml'), yaml);
       const child = spawnSync(process.env.CAOS_CI_BUDGET_PYTHON ?? 'python', ['-B', guard, fixture], {
         encoding: 'utf8', timeout: 10_000, maxBuffer: 1024 * 1024,
