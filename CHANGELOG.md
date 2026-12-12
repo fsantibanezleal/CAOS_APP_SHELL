@@ -1,4 +1,4 @@
-## [0.26.005] - 2026-12-06
+## [0.26.005] - 2026-12-12
 
 ### Fixed
 
@@ -7,7 +7,9 @@
 - Documentation and CSS comments reflect the intentional full-width DocPage behavior required by amended ADR-0017; the layout itself is unchanged.
 - Gate self-tests require an external scratch root and accept a validated scheduling cap for shared devices. Test coverage, matrix dimensions, assertions and timeouts are unchanged (issue #254, SHR-005).
 - Required gate captures use unique exclusive paths and an append-only state/byte/hash ledger. Distinct executive tabs and normal/wide Focus states are retained. Screenshot failures report G14, failed-state images remain inspectable, and final verification occurs before verdict/counts. Native PNG bytes require matching CSS dimensions and bounded valid decompression/scanlines in addition to CRCs. Index/report write failures cannot leave an accepted completion marker (issue #249).
-- The development/test Router baseline is exact 8.5.3; the library's consumer peer ranges remain unchanged. The previous lock reported development dependency advisories with different exposure conditions, including server-rendering features and browser route matching. No exploitation claim is made (issue #251).
+- The development/test Router baseline is exact 8.5.4; the library's consumer peer ranges remain unchanged. The previous lock reported development dependency advisories with different exposure conditions, including server-rendering features and browser route matching. No exploitation claim is made (issue #251).
+- On phones, filling PlotCard figures contain every drawing region while preserving the mobile body-height clamp and the existing parent scroll owner. G6 measures direct-region containment so an oversized body cannot evade its frame check (issue #259, SHW-075, SHG-101).
+- Component fixtures serve the exact locked KaTeX CSS and fonts with correct MIME and explicit missing-resource refusal. Equation checks require loaded font faces and reject fallback-only or wrong-MIME evidence; supported document navigation and existing layout thresholds are retained (issue #269, SHR-006). This correction does not establish the cause of an earlier navigation timeout.
 
 ### Adoption
 
