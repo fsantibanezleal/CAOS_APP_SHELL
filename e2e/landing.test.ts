@@ -1,3 +1,4 @@
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, type Server } from 'node:http';
@@ -60,7 +61,9 @@ before(async () => {
     define: { 'process.env.NODE_ENV': '"production"' },
   });
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  const fixtureAssets = await fixtureResources();
   server = createServer((req, res) => {
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     const url = (req.url ?? '/').split('?')[0];
     const file = /^\/executive\/(pain|situation|proposal)\.svg$/.exec(url);
     if (url === '/landing.js') {
@@ -76,6 +79,7 @@ before(async () => {
       });
     } else {
       // a host with a single-page fallback, as a dev server answers
+      if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
       res.setHeader('Content-Type', 'text/html');
       res.end('<!doctype html><html lang="en" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/landing.js"></script></body></html>');
     }

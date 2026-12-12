@@ -1,3 +1,5 @@
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
+import { collectKaTeXResources, requireKaTeXEvidence } from './font-evidence';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, type Server } from 'node:http';
@@ -50,7 +52,9 @@ before(async () => {
     define: { 'process.env.NODE_ENV': '"production"' },
   });
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  const fixtureAssets = await fixtureResources();
   server = createServer((req, res) => {
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     if (req.url === '/doc-layout.js') {
       res.setHeader('Content-Type', 'text/javascript');
       res.end(script.outputFiles[0].text);
@@ -58,6 +62,7 @@ before(async () => {
       res.setHeader('Content-Type', 'text/css');
       res.end(css);
     } else {
+      if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
       res.setHeader('Content-Type', 'text/html');
       res.end('<!doctype html><html data-theme="light"><head><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/doc-layout.js"></script></body></html>');
     }
@@ -73,8 +78,10 @@ after(async () => {
 
 test('a wide document page: text fills its section, the references block is the last element of the body', async () => {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  const resources = collectKaTeXResources(page, address);
   await page.goto(address);
   await page.waitForSelector('[data-doc-references]');
+  await requireKaTeXEvidence(page, resources);
   const m = await page.evaluate(`(() => {
     const content = (el) => { const cs = getComputedStyle(el); return el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); };
     const para = document.getElementById('para');

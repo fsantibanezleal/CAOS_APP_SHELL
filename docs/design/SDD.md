@@ -484,3 +484,7 @@ Version 0.26.004 adds the explicit unquantified executive cause state (SHD-089 t
 ### Pending issue 259: mobile PlotCard region containment
 
 The proposed SHW-075 correction preserves the published mobile body-height clamp but prevents the containing filling figure from shrinking below its complete regions; tall figures use the existing parent scroll owner. SHG-101 adds measured direct-region containment so a large body outside a smaller figure cannot evade G6. Actual released-component browser RED/GREEN, positive normal-flow compatibility and the existing full browser/gate suites remain required. This design checkpoint assigns no release version and does not modify the other active release reservation.
+
+### Issue 269: component-fixture resource qualification
+
+The generic/raw-stylesheet component fixtures serve the installed locked KaTeX stylesheet and font bytes with correct MIME instead of an HTML resource fallback. The approved technical design is in `features/release/fixture-resources-design.md`: one finite known-resource helper, explicit resource refusal with supported SPA navigation retained, loaded FontFace evidence and meaningful old/new plus missing/wrong-MIME controls. SHR-006 binds the actual private HTTP/browser test files. All existing font/layout thresholds, source primitives and the current release reservation remain unchanged. This resource-fidelity correction is independent of the unestablished navigation-timeout cause; plain final qualification and packed-consumer acceptance remain required.

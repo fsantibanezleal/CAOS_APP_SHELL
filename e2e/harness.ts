@@ -1,3 +1,4 @@
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import { createServer, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +27,9 @@ export async function startHarness(entry: string, files: Record<string, { type: 
     define: { 'process.env.NODE_ENV': '"production"' },
   });
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  const fixtureAssets = await fixtureResources();
   const server: Server = createServer((req, res) => {
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     const url = (req.url ?? '/').split('?')[0];
     if (url === '/entry.js') {
       res.setHeader('Content-Type', 'text/javascript');
@@ -38,6 +41,7 @@ export async function startHarness(entry: string, files: Record<string, { type: 
       res.setHeader('Content-Type', files[url].type);
       res.end(files[url].body);
     } else {
+      if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
       res.setHeader('Content-Type', 'text/html');
       res.end(
         '<!doctype html><html lang="en" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/entry.js"></script></body></html>',

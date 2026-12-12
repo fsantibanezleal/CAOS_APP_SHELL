@@ -1,3 +1,4 @@
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, type Server } from 'node:http';
@@ -26,12 +27,15 @@ const card = (index: number) => `
 
 before(async () => {
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  const fixtureAssets = await fixtureResources();
   server = createServer((req, res) => {
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     if (req.url === '/styles.css') {
       res.setHeader('Content-Type', 'text/css');
       res.end(css);
       return;
     }
+    if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
     res.setHeader('Content-Type', 'text/html');
     res.end(`<!doctype html><html lang="es" data-theme="dark"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><main style="width:calc(100% - 32px);max-width:1500px;margin:16px auto"><div style="display:grid;grid-template-columns:minmax(170px,.6fr) minmax(0,2fr);gap:20px"><aside></aside><div id="mt-curves" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">${card(1)}${card(2)}</div></div></main></body></html>`);
   });

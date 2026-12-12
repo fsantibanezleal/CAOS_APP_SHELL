@@ -1,3 +1,4 @@
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, type Server } from 'node:http';
@@ -125,7 +126,9 @@ before(async () => {
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   const chartCss = await readFile(new URL('../chart.css', import.meta.url), 'utf8');
   const uplotCss = await readFile(new URL('../node_modules/uplot/dist/uPlot.min.css', import.meta.url), 'utf8');
+  const fixtureAssets = await fixtureResources();
   server = createServer((req, res) => {
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     if (req.url === '/logparity.js') {
       res.setHeader('Content-Type', 'text/javascript');
       res.end(script.outputFiles[0].text);
@@ -134,6 +137,7 @@ before(async () => {
       res.end(uplotCss + css + chartCss);
     } else {
       const lang = req.url?.includes('lang=es') ? 'es' : 'en';
+      if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
       res.setHeader('Content-Type', 'text/html');
       res.end(`<!doctype html><html lang="${lang}" data-theme="light"><head><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/logparity.js"></script></body></html>`);
     }

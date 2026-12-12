@@ -1,3 +1,4 @@
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, type Server } from 'node:http';
@@ -24,7 +25,9 @@ const TITLES = {
 let browser: Browser, server: Server, address: string;
 before(async () => {
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  const fixtureAssets = await fixtureResources();
   server = createServer((req, res) => {
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     const url = new URL(req.url ?? '/', 'http://x');
     if (url.pathname === '/styles.css') {
       res.setHeader('Content-Type', 'text/css');
@@ -41,6 +44,7 @@ before(async () => {
       '<span class="caos-plot-actions"><span class="badge">' + (lang === 'es' ? 'En vivo' : 'Live') + '</span><span class="badge">' + (lang === 'es' ? 'Precalculado y en vivo' : 'Precomputed and live') + '</span></span></figcaption>' +
       '<div class="caos-plot-body"><div style="height:100%;background:#8884"></div></div>' +
       (withNote ? `<p class="caos-plot-note">${NOTES[lang]}</p>` : '') + '</figure>';
+    if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
     res.setHeader('Content-Type', 'text/html');
     res.end(
       `<!doctype html><html data-theme="light" lang="${lang}"><head><link rel="stylesheet" href="/styles.css"><style>${WIDE_FONT}</style></head>` +
