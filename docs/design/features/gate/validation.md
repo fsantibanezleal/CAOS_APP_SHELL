@@ -173,8 +173,9 @@ the primary context. The correction keeps that width mismatch as `showcase-hidde
 the shared matrix callout check, and makes `showcase-overlap-es` move two otherwise measurable cards into the same
 position. On Node 24.15.0 with the candidate's Chromium 1.63 browser, both negative controls passed (2/2), the clean
 G21 story passed across its phone/desktop, light/dark and English/Spanish matrix (1/1), and the complete package unit
-suite passed (363/363). The exact candidate command and captured run are tracked in shell issue 273; these targeted
-checks do not replace the full G15 gate.
+suite passed (363/363), the full browser/component suite passed (336/336, no skips; 723,468 ms), and `npm run build`
+plus `npm run check:sdd` passed (463 live requirements). The exact candidate commands and captured run are tracked in
+shell issue 273; these package and browser checks do not replace the full G15 gate.
 
 ## PlotCard region containment (issue 259)
 
