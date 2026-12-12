@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { after, before, describe, test } from 'node:test';
 import { buildFixture, makePlant } from './gate-fixture/build.mjs';
 import { runGate } from '../gate/run.mjs';
-import { gateTestConcurrency, gateTestWorkRoot } from './gate-selftest-options.mjs';
+import { gateTestConcurrency, gateTestGroupConcurrency, gateTestWorkRoot } from './gate-selftest-options.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const concurrency = gateTestConcurrency(process.env.CAOS_GATE_TEST_CONCURRENCY);
@@ -62,6 +62,8 @@ const PLANTS = [
   { id: 'blank', check: 'G6', re: /is blank/, opts: { routes: '/app' } },
   { id: 'small', check: 'G6', re: /draws on \d+% of its stage/, opts: { routes: '/app' } },
   { id: 'stage-floor', check: 'G6', re: /the drawing of .* keeps \d+ px under its note \(floor 140 px\)/, opts: { routes: '/app' } },
+  // SHG-101: a tall real painted body cannot compensate for an overflowing outer figure.
+  { id: 'plotcard-region-overflow', check: 'G6', re: /PlotCard body extends outside its outer figure/, opts: { routes: '/app', sizes: '390x844' } },
   { id: 'repeat-ticks', check: 'G6', re: /axis tick label\(s\) repeat the label before them/, opts: { routes: '/app' } },
   // shell 0.18.0: a chart's named x ticks are measured as its other ticks are: two ticks with one name fail G6
   { id: 'named-ticks-repeat', check: 'G6', re: /named x tick label\(s\) repeat another tick's label \("deduplicated"\)/, opts: { routes: '/app' } },
@@ -481,8 +483,19 @@ test('the clean surface App passes every check, G18 included, in both languages 
   const dir = makePlant(clean, join(work, 'plant-surface'), 'surface');
   const r = await runGate({ ...SURF, requireFocus: true, serve: dir, expectBrand: BRAND, sizes: '390x844,1280x800', idleMs: 600, out: join(work, 'out-surface') });
   assert.equal(r.failures.length, 0, `the clean surface App failed:\n${show(r)}`);
-  const shots = readdirSync(join(work, 'out-surface', 'shots'));
-  assert.ok(shots.some((n) => n.startsWith('focus_console_1280x800')), 'the Focus frame of the surface was captured');
+  const ledger = readFileSync(join(work, 'out-surface', 'captures.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  const focus = ledger.filter(row => row.event === 'finished' && row.status === 'succeeded'
+    && row.requested.kind === 'focus' && row.requested.route === '/console' && row.requested.width === 1280);
+  assert.equal(focus.length, 4, 'one desktop Focus capture exists per language and theme');
+  assert.deepEqual(new Set(focus.map(row => `${row.requested.theme} ${row.requested.lang}`)),
+    new Set(['light en', 'light es', 'dark en', 'dark es']), 'every desktop Focus state has an actual succeeded capture');
+  for (const row of focus) {
+    assert.equal(row.before.focus, true);
+    assert.equal(row.after.focus, true);
+    assert.deepEqual([row.before.width, row.before.height, row.after.width, row.after.height], [1280, 800, 1280, 800]);
+    assert.deepEqual([row.image.width, row.image.height], [1280, 800]);
+    assert.ok(existsSync(join(work, 'out-surface', row.image.path)), 'the recorded Focus image exists');
+  }
   // --app-route defaults to /app: with --workbench '' that route is measured as a surface (here it is the fixture's workbench, which has no surface views)
   const dflt = await runGate({ ...QUICK, workbench: '', routes: '/app', requireFocus: true, serve: dir, expectBrand: BRAND, out: join(work, 'out-surface-default') });
   assert.ok(dflt.failures.some((f) => f.check === 'G18' && /the surface App \(\/app\) offers no Focus control/.test(f.message)), `the default App route is /app; failures:\n${show(dflt)}`);
@@ -508,7 +521,7 @@ test('a surface that renames the focus parameter (SurfaceFocusConfig.param) pass
 ${show(r)}`);
 });
 
-describe('every planted defect fails the check that owns it', { concurrency: concurrency ?? 4 }, () => {
+describe('every planted defect fails the check that owns it', { concurrency: gateTestGroupConcurrency(concurrency, 4) }, () => {
   const servers = [];
   after(async () => {
     for (const s of servers) await s.close();
@@ -534,7 +547,7 @@ ${show(r)}`);
   }
 });
 
-describe('a legitimate page passes the gate', { concurrency: concurrency ?? 3 }, () => {
+describe('a legitimate page passes the gate', { concurrency: gateTestGroupConcurrency(concurrency, 3) }, () => {
   for (const p of LEGIT) {
     test(`legit: ${p.id}`, { timeout: 600_000 }, async () => {
       const dir = makePlant(clean, join(work, `plant-${p.id}`), p.id);

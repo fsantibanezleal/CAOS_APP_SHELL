@@ -43,8 +43,7 @@
 // references).
 
 import { readJsonArtifact } from './artifacts.mjs';
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { CaptureEvidenceError, createCaptureRecorder, writeCaptureCompletion } from './captures.mjs';
 import { decodePng, paintedBox, unionArea } from './png.mjs';
 import { servePages } from './serve.mjs';
 import { installLib } from './inpage.mjs';
@@ -113,10 +112,8 @@ export async function runGate(o) {
   const appRoute = String(opt.appRoute ?? '').trim() || '/app';
   const workbenchRoutes = new Set(String(opt.workbench).split(',').map((s) => s.trim()).filter(Boolean));
   const primarySize = sizes.find(([w]) => w >= opt.viewportMinWidth) ?? sizes[0];
-  const shotsDir = join(opt.out, 'shots');
-  // Every run starts from an empty capture folder: a capture left by an earlier run is stale evidence.
-  rmSync(shotsDir, { recursive: true, force: true });
-  mkdirSync(shotsDir, { recursive: true });
+  // Reserve a fresh destination before opening a server/browser; prior evidence is never removed.
+  const captureRecorder = createCaptureRecorder({ out: opt.out, maxFailureCaptures: opt.maxShots, onFailure: (at, message) => fail('G14', at, message) });
 
   let server = null;
   let base = opt.url;
@@ -143,7 +140,6 @@ export async function runGate(o) {
   const low = (k, value, where) => {
     if (minima[k] === null || value < minima[k].value) minima[k] = { value: Number(value.toFixed(4)), route: where.route, mode: where.mode, trail: where.trail };
   };
-  let shots = 0;
   let states = 0;
   const fail = (check, where, message) => failures.push({ check, route: where.route ?? '', mode: where.mode ?? '', trail: where.trail ?? '', message });
   const artifacts = new Map();
@@ -237,15 +233,23 @@ export async function runGate(o) {
     for (const e of sink.splice(0)) fail('G3', where, e);
   };
 
-  // Every route in every mode keeps its capture, for the person who reads them (the gate measures, it does not judge
-  // content); only failure captures are capped, so a run with many failures does not fill the disk.
-  const saveShot = async (page, name, failure = false) => {
-    if (failure) {
-      if (shots >= opt.maxShots) return;
-      shots += 1;
-    }
-    await page.screenshot({ path: join(shotsDir, name) }).catch(() => undefined);
-  };
+  // The requested traversal state and actual capture-time identity remain distinct. Observation never changes UI.
+  const saveShot = async (page, where, s, kind, failure = false, subject = null) => captureRecorder.capture({
+    requested: { kind, route: where.route, mode: where.mode ?? '', trail: where.trail ?? '', width: s.w, height: s.h, theme: s.theme, lang: s.lang, wide_font: Boolean(s.wide), subject },
+    failure,
+    observe: () => page.evaluate(() => {
+      const identity = window.__caosGate.identity(), focus = window.__caosGate.focusFacts();
+      const visible = (el) => { const r = el.getBoundingClientRect(); return el.checkVisibility({ checkVisibilityCSS: true }) && r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight; };
+      return {
+        url: location.href, width: innerWidth, height: innerHeight, theme: identity.theme, lang: identity.lang,
+        body_font: getComputedStyle(document.body).fontFamily, focus: focus.focus, case_id: focus.caseId,
+        group: focus.group, subview: focus.subview,
+        tabs: [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].filter(visible).map((el) => ({ id: el.id || null, label: (el.textContent || '').trim(), tablist: el.closest('[role="tablist"]')?.getAttribute('aria-label') ?? null })),
+        open_cards: window.__caosGate.cards().cards.filter((card) => card.shown && card.open).map((card) => ({ index: card.index, deck: card.deck ?? null, label: card.label })),
+      };
+    }),
+    screenshot: () => page.screenshot({ type: 'png', scale: 'css' }),
+  });
 
   try {
     // ---- G4: a missing asset answers 404, not the HTML fallback.
@@ -716,6 +720,7 @@ export async function runGate(o) {
     }
     // a filling card whose note leaves its drawing under the floor (CAOS_APP_SHELL#95); below 1280 px the document scrolls
     if (big) for (const c of f.fillStages ?? []) if (c.h < opt.stageFloor) fail('G6', where, `the drawing of ${c.label} keeps ${Math.round(c.h)} px under its note (floor ${opt.stageFloor} px)`);
+    for (const region of f.plotCardRegionOverflow ?? []) fail('G6', where, `${region.label}: PlotCard ${region.region} extends outside its outer figure by ${Math.round(region.overflow)} px`);
     for (const m of await page.evaluate(() => window.__caosGate.drawingText())) fail('G10', where, m);
     if (s.lang === 'es') for (const m of await page.evaluate(() => window.__caosGate.decimals())) fail('G11', where, m);
     for (const m of await page.evaluate(() => window.__caosGate.brokenValues())) fail('G19', where, m);
@@ -733,7 +738,7 @@ export async function runGate(o) {
       }
     }
 
-    if (s.first) await saveShot(page, `${slug(s.route)}_${s.w}x${s.h}_${s.theme}_${s.lang}${s.wide ? '_wide' : ''}.png`);
+    if (s.first) await saveShot(page, where, s, 'normal');
 
     if (s.idle) {
       const idle = await page.evaluate((ms) => window.__caosGate.idle(ms), opt.idleMs);
@@ -751,8 +756,8 @@ export async function runGate(o) {
 
     if (s.primary && s.isWorkbench && s.walkState) await reactivity(page, sink, where, s);
     drain(sink, where);
-    const failedHere = failures.some((x) => x.route === where.route && x.mode === where.mode && x.trail === where.trail && x.check !== 'G3');
-    if (failedHere) await saveShot(page, `fail_${slug(s.route)}_${s.w}x${s.h}_${s.theme}_${s.lang}${s.wide ? '_wide' : ''}_${shots + 1}.png`, true);
+    const failedHere = failures.some((x) => x.route === where.route && x.mode === where.mode && x.trail === where.trail && !['G3', 'G14'].includes(x.check));
+    if (failedHere) await saveShot(page, where, s, 'failure', true);
   }
 
   async function paintedChecks(page, f, where, big) {
@@ -1021,7 +1026,7 @@ export async function runGate(o) {
         if (s.contrast) for (const m of await page.evaluate(() => window.__caosGate.contrast())) fail('G13', where, `${m} (a flip card turned)`);
         if (!done.has('shot')) {
           done.add('shot');
-          await saveShot(page, `flipcard_open_${slug(s.route)}_${s.w}x${s.h}_${s.theme}_${s.lang}.png`);
+          await saveShot(page, where, s, 'flipcard-open', false, { card_index: c.index, deck: c.deck ?? null, label: c.label });
         }
         await page.keyboard.press('Space');
         await idleAnimations(page);
@@ -1029,6 +1034,7 @@ export async function runGate(o) {
         if (!closed || closed.open) fail('G16', where, `flip card "${c.label}" does not turn back with the keyboard: Space on its back left it open`);
       }
     } catch (e) {
+      if (e instanceof CaptureEvidenceError) throw e;
       fail('G16', where, `a flip card or a card deck could not be used: ${e.message.split('\n')[0]}`);
     }
   }
@@ -1159,7 +1165,7 @@ export async function runGate(o) {
     for (const m of await page.evaluate(() => window.__caosGate.drawingText())) fail('G10', at, m);
     for (const m of await page.evaluate(() => window.__caosGate.brokenValues())) fail('G19', at, m);
     if (s.contrast) for (const m of await page.evaluate(() => window.__caosGate.contrast())) fail('G13', at, m);
-    if (index === 0) await saveShot(page, `focus_${slug(s.route)}_${s.w}x${s.h}_${s.theme}_${s.lang}.png`);
+    if (index === 0) await saveShot(page, at, s, 'focus', false, { kind: subject.kind, id: subject.id, group: before.group, subview: before.subview });
     // leave: the exit control for one case, Escape for the next, so both ways are walked
     const byButton = index % 2 === 0;
     let left = true;
@@ -1326,10 +1332,11 @@ export async function runGate(o) {
   }
 
   function finish() {
+    // Verification can add G14 failures; it must precede every verdict/count computation.
+    const evidence = captureRecorder.finalize();
     const checks = {};
     for (const f of failures) checks[f.check] = (checks[f.check] ?? 0) + 1;
-    mkdirSync(opt.out, { recursive: true });
-    const captures = existsSync(shotsDir) ? readdirSync(shotsDir).filter((n) => n.endsWith('.png')).sort() : [];
+    const captures = evidence.records.filter((record) => record.image !== null).map((record) => record.image.path.slice('shots/'.length));
     const report = {
       ok: failures.length === 0,
       base,
@@ -1345,12 +1352,12 @@ export async function runGate(o) {
       storyContexts,
       checks,
       captures: captures.length,
+      captureManifest: evidence.reference,
       failures,
       artifactChecks,
     };
-    writeFileSync(join(opt.out, 'gate-report.json'), JSON.stringify(report, null, 2));
-    // G14: the captures are for a person to read (the gate measures, it does not judge content); one page shows them.
-    writeFileSync(join(opt.out, 'index.html'), captureIndex(report, captures));
+    // The completion report is written last; an index/write failure cannot leave ok:true behind.
+    writeCaptureCompletion(opt.out, report, captureIndex(report, captures, evidence.records));
     return report;
   }
 }
@@ -1358,10 +1365,12 @@ export async function runGate(o) {
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /** G14: one page with every capture, grouped by route, the failure captures and the failure list first. */
-export function captureIndex(report, captures) {
+export function captureIndex(report, captures, records = []) {
+  const byName = new Map(records.filter((record) => record.image !== null).map((record) => [record.image.path.slice('shots/'.length), record]));
   const groups = new Map();
   for (const name of captures) {
-    const key = name.startsWith('fail_') ? 'failures' : name.split('_')[0];
+    const record = byName.get(name);
+    const key = record ? record.status === 'failed' || record.requested.kind === 'failure' ? 'failures' : `${record.requested.route} · ${record.requested.kind}` : name.startsWith('fail_') ? 'failures' : name.split('_')[0];
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(name);
   }
@@ -1370,7 +1379,7 @@ export function captureIndex(report, captures) {
     .slice(0, 400)
     .map((f) => `<tr><td>${esc(f.check)}</td><td>${esc(f.route)}</td><td>${esc(f.mode)}</td><td>${esc(f.trail)}</td><td>${esc(f.message)}</td></tr>`)
     .join('');
-  const figure = (n) => `<figure><a href="shots/${esc(n)}"><img loading="lazy" src="shots/${esc(n)}" alt="${esc(n)}"></a><figcaption>${esc(n.replace(/\.png$/, ''))}</figcaption></figure>`;
+  const figure = (n) => { const record = byName.get(n); return `<figure><a href="shots/${esc(n)}"><img loading="lazy" src="shots/${esc(n)}" alt="${esc(n)}"></a><figcaption>${esc(n.replace(/\.png$/, ''))}${record ? `<br>${esc(record.status)} · ${esc(record.image.bytes)} bytes · SHA256 ${esc(record.image.sha256)}<details><summary>Requested and actual capture state</summary><pre>${esc(JSON.stringify({ requested: record.requested, before: record.before, after: record.after, error: record.error }, null, 2))}</pre></details>` : ''}</figcaption></figure>`; };
   const sections = order
     .filter((k) => groups.has(k))
     .map((k) => `<h2>${esc(k)} (${groups.get(k).length})</h2><div class="grid">${groups.get(k).map(figure).join('')}</div>`)
@@ -1379,12 +1388,13 @@ export function captureIndex(report, captures) {
     'body{font:14px system-ui,sans-serif;margin:16px;background:#f6f8fa;color:#1f2328}h1{font-size:18px}h2{font-size:15px;margin-top:24px}' +
     'table{border-collapse:collapse;font-size:12px}td{border-bottom:1px solid #d0d7de;padding:3px 6px;vertical-align:top}' +
     '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}figure{margin:0;background:#fff;border:1px solid #d0d7de;padding:6px}' +
-    'img{width:100%;height:auto;display:block}figcaption{font-size:11px;color:#57606a;margin-top:4px}';
+    'img{width:100%;height:auto;display:block}figcaption{font-size:11px;color:#57606a;margin-top:4px;overflow-wrap:anywhere}pre{white-space:pre-wrap}';
   const head = `caos-shell-gate: ${esc(report.expectBrand)} at ${esc(report.base)}: ${report.ok ? 'OK' : `${report.failures.length} failure(s)`} in ${report.states} states, ${captures.length} captures`;
   const wrows = (report.waivers ?? []).map((w) => `<tr><td>${esc(w.route)}</td><td>${esc(w.lang)}</td><td>${esc(w.floor)}</td><td>${esc(w.reason)}</td><td>${w.valid ? 'accepted' : 'refused'}</td></tr>`).join('');
   const waiverTable = wrows ? `<h2>Waivers (${report.waivers.length})</h2><table><tr><td>route</td><td>language</td><td>floor</td><td>reason</td><td>verdict</td></tr>${wrows}</table>` : '';
   const table = rows ? `<table><tr><td>check</td><td>route</td><td>mode</td><td>trail</td><td>message</td></tr>${rows}</table>` : '';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${head}</title><style>${style}</style></head><body><h1>${head}</h1>${table}${waiverTable}${sections}</body></html>\n`;
+  const manifest = report.captureManifest ? `<p>Completion requires the final <a href="gate-report.json">gate report</a>. Capture manifest: <a href="${esc(report.captureManifest.path)}">${esc(report.captureManifest.path)}</a>, SHA256 ${esc(report.captureManifest.sha256)}, ${report.captureManifest.complete ? 'verified' : 'verification failed'}.</p>` : '';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${head}</title><style>${style}</style></head><body><h1>${head}</h1>${manifest}${table}${waiverTable}${sections}</body></html>\n`;
 }
 
 function slug(route) {

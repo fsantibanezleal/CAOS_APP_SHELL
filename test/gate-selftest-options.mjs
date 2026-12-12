@@ -8,6 +8,17 @@ export function gateTestConcurrency(value) {
   return Number(value);
 }
 
+/** An explicit cap may reduce a group's existing limit, never increase it. */
+export function gateTestGroupConcurrency(cap, defaultLimit) {
+  if (!Number.isInteger(defaultLimit) || defaultLimit < 1 || defaultLimit > 4) {
+    throw new Error('The existing gate group limit must be an integer from 1 to 4');
+  }
+  if (cap !== undefined && (!Number.isInteger(cap) || cap < 1 || cap > 4)) {
+    throw new Error('A parsed gate scheduling cap must be an integer from 1 to 4');
+  }
+  return Math.min(cap ?? defaultLimit, defaultLimit);
+}
+
 /** Resolve before building any fixture; never put generated data in a repository. */
 export function gateTestWorkRoot(value) {
   if (!value || !isAbsolute(value)) throw new Error('Set CAOS_TEMP_ROOT or RUNNER_TEMP to an existing absolute external directory');

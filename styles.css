@@ -764,6 +764,9 @@ svg.lucide { flex: none; }
   /* The views of a row stack; a filling view gets a fixed readable height instead of the panel's. */
   .caos-views-row { flex-direction: column; }
   .caos-views-row > *, .caos-views-row > .caos-plot.fill { flex: none; }
+  /* SHW-075 (#259): the fixed-height mobile body, header and note determine the whole figure's height.
+     A shorter Focus panel scrolls that figure; shrinking only its border leaves its body outside the card. */
+  .caos-plot.fill { flex: none; }
   .caos-plot.fill > .caos-plot-body { flex: none; height: clamp(260px, 48vh, 440px); }
   .caos-plot.fill > .caos-plot-note { max-height: none; overflow-y: visible; }
   /* A filling card whose body holds flowing content takes the height of that content instead of the clamp, and what is wider
