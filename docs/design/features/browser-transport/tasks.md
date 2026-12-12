@@ -1,6 +1,6 @@
 # Tasks: browser transport
 
-1. State the three original-request contracts and the independent failure oracles before implementation (SHG-100 to SHG-102).
+1. State the three original-request contracts and the independent failure oracles before implementation (SHG-102 to SHG-104).
 2. Implement the owned loopback server, pending-read binding, original Playwright/CDP request observers and failure-preserving cleanup.
 3. Implement literal top-level native cases for complete EOF, valid-JSON truncation and explicit abort; emit actual metrics and browser identity.
 4. Check TypeScript syntax/types and unchanged SDD bindings. These source checks do not launch a browser or establish native acceptance.
