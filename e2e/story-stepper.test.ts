@@ -35,12 +35,13 @@ test('SHW-076 mobile StoryFrame tabs snap as complete readable steps', async () 
           setCount(nextCount);
           navigate('/story/step-1');
         };
+        (window as any).goToStoryStep = (step: number) => navigate('/story/step-' + step);
       }, [navigate]);
       const activeId = location.pathname.split('/').pop() || 'step-1';
       const steps = verbs.slice(0, count).map((verb, i) => ({ id: 'step-' + (i + 1), number: i + 1, verb,
         headline: { en: 'Evidence from the same observed history', es: 'Evidencia de la misma historia observada' },
         summary: 'Recorded case', href: '/story/step-' + (i + 1), accent: 1, stage: <p>Actual stage</p>, panel: <p>Evidence panel</p> }));
-      return <StoryFrame steps={steps} activeId={activeId} onStepChange={() => {}} />;
+      return <StoryFrame steps={steps} activeId={activeId} onStepChange={(id) => navigate('/story/' + id)} />;
     }
     createRoot(document.getElementById('root')!).render(<MemoryRouter initialEntries={['/story/step-1']}><App /></MemoryRouter>);
   `);
@@ -101,6 +102,9 @@ test('SHW-076 mobile StoryFrame tabs snap as complete readable steps', async () 
         await page.keyboard.press('Enter');
         await page.waitForFunction((n) => document.querySelector(`[data-story-step="step-${n}"]`), i + 1);
         await check(i, 'keyboard Enter');
+        await page.evaluate((step) => (window as any).goToStoryStep(step), i + 1);
+        await page.waitForFunction((n) => document.querySelector(`[data-story-step="step-${n}"]`), i + 1);
+        await check(i, 'direct route');
         if (width === 320 && count === 6 && i === count - 1) {
           await page.evaluate(() => document.fonts.ready);
           await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -110,6 +114,12 @@ test('SHW-076 mobile StoryFrame tabs snap as complete readable steps', async () 
           captures.push({ file, sha256: createHash('sha256').update(png).digest('hex'), width, lang, theme, layout });
         }
       }
+      await page.getByRole('button', { name: lang === 'en' ? 'Previous step' : 'Paso anterior' }).click();
+      await page.waitForFunction((n) => document.querySelector(`[data-story-step="step-${n}"]`), count - 1);
+      await check(count - 2, 'Previous control');
+      await page.getByRole('button', { name: lang === 'en' ? 'Next step' : 'Paso siguiente' }).click();
+      await page.waitForFunction((n) => document.querySelector(`[data-story-step="step-${n}"]`), count);
+      await check(count - 1, 'Next control');
       const resizedWidth = width === 520 ? 320 : [320, 360, 390, 430, 520][[320, 360, 390, 430, 520].indexOf(width) + 1]!;
       await page.setViewportSize({ width: resizedWidth, height: 844 });
       await page.waitForFunction(() => {
