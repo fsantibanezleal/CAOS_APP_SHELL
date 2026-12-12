@@ -581,6 +581,18 @@ export function installLib() {
       repeatedTicks: [...document.querySelectorAll('[data-ticks-repeat]')]
         .filter((el) => visible(el) && Number(el.getAttribute('data-ticks-repeat')) > 0)
         .map((el) => ({ label: describe(el.closest('[data-plot]') || el), n: Number(el.getAttribute('data-ticks-repeat')), names: el.getAttribute('data-ticks-repeated') || '' })),
+      // SHG-101: a tall drawing outside a smaller figure is not a contained PlotCard.
+      // Measure owned regions against their figure, not against the viewport: a tall card may legitimately scroll.
+      plotCardRegionOverflow: [...document.querySelectorAll('.caos-plot')].filter(visible).flatMap((card) => {
+        const figure = card.getBoundingClientRect();
+        return [['header', '.caos-plot-head'], ['body', '.caos-plot-body'], ['note', '.caos-plot-note']].flatMap(([region, selector]) => {
+          const element = card.querySelector(':scope > ' + selector);
+          if (!element || !visible(element)) return [];
+          const box = element.getBoundingClientRect();
+          const overflow = Math.max(figure.left - box.left, box.right - figure.right, figure.top - box.top, box.bottom - figure.bottom);
+          return overflow > 0.5 ? [{ label: describe(card), region, overflow }] : [];
+        });
+      }),
       // the drawing a filling card keeps under its note (G6 stage floor): the body of every visible `PlotCard fill`
       fillStages: [...document.querySelectorAll('.caos-plot.fill')]
         .filter(visible)
