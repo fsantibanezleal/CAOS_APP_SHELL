@@ -2,7 +2,7 @@
   "name": "@fasl-work/caos-app-shell",
   "version": "0.26.4",
   "description": "Shared web-app shell, workbench primitives, content primitives, design system and measured gate for the CAOS / Faena public apps (ADR-0016, ADR-0017, ADR-0071).",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "author": "Felipe Santibáñez-Leal",
   "repository": {
     "type": "git",
@@ -68,7 +68,7 @@
     "uplot": "^1.6.30"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.66.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "esbuild": "0.28.1",
