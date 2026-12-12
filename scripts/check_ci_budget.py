@@ -50,19 +50,31 @@ def check_workflow(path: Path, product: bool) -> list[str]:
 
     in_jobs, job, timeout, timeout_count, reusable = False, None, None, 0, False
     jobs: list[tuple[str, str | None, int, bool]] = []
+    jobs_headers = 0
+    seen_jobs: set[str] = set()
     for line in text.splitlines():
         if re.match(r"^jobs\s*:", line):
+            jobs_headers += 1
+            if jobs_headers != 1 or re.fullmatch(r"jobs\s*:\s*(?:#.*)?", line) is None:
+                errs.append(f"{name}: cannot verify timeout-minutes in an unsupported or repeated jobs mapping")
             in_jobs = True
             continue
         if in_jobs and re.match(r"^\S", line):
             in_jobs = False
         if not in_jobs:
             continue
-        m = re.match(r"^  ([A-Za-z0-9_-]+)\s*:\s*$", line)
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        m = re.match(r"^  ([A-Za-z0-9_-]+)\s*:\s*(?:#.*)?$", line)
         if m:
             if job:
                 jobs.append((job, timeout, timeout_count, reusable))
             job, timeout, timeout_count, reusable = m.group(1), None, 0, False
+            if job in seen_jobs:
+                errs.append(f"{name}: duplicate job '{job}' prevents unambiguous timeout-minutes verification")
+            seen_jobs.add(job)
+        elif re.match(r"^  \S", line):
+            errs.append(f"{name}: cannot verify timeout-minutes; job mappings must use unquoted block keys")
         elif m := re.match(r"^    timeout-minutes\s*:\s*(.*)$", line):
             timeout_count += 1
             timeout = m.group(1).strip()
@@ -70,6 +82,8 @@ def check_workflow(path: Path, product: bool) -> list[str]:
             reusable = True
     if job:
         jobs.append((job, timeout, timeout_count, reusable))
+    if not jobs:
+        errs.append(f"{name}: no supported jobs found for timeout-minutes verification")
     for j, value, count, r in jobs:
         if count == 0 and not r:
             errs.append(f"{name}: job '{j}' has no timeout-minutes (ADR-0074 rule 5)")
