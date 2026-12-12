@@ -6,7 +6,7 @@ import { startHarness, type Harness } from './harness';
 let h: Harness;
 const rows: unknown[] = [];
 before(async () => {
-  const css=await readFile(new URL('../styles.css',import.meta.url),'utf8');
+  const css=(await readFile(new URL('../styles.css',import.meta.url),'utf8')).replace(/\r\n/g,'\n');
   const mobileFigureRule='  .caos-plot.fill { flex: none; }\n';
   assert.equal(css.split(mobileFigureRule).length,2,'One new mobile figure rule gives the matched boundary control');
   h = await startHarness(`
