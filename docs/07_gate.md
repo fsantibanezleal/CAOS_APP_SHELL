@@ -121,7 +121,8 @@ Set `CAOS_TEMP_ROOT` to an existing absolute directory outside every repository;
 `RUNNER_TEMP`. The harness refuses missing, relative, repository-contained or redirected work directories before
 building fixtures. Set process `TEMP`/`TMP` to the same qualified device root for browser profiles. On a shared
 or memory-constrained device, `CAOS_GATE_TEST_CONCURRENCY=1` runs planted and legitimate controls serially.
-Values1–4 are accepted; an unset value retains the existing4/3 concurrency defaults. This changes scheduling
+Values1–4 are accepted; an unset value retains the existing4/3 concurrency defaults. An explicit value is an
+upper bound:4 retains4/3,3 uses3/3,2 uses2/2 and1 uses1/1. It never raises a group's existing limit. This changes scheduling
 only: every test, viewport, assertion and timeout remains in force. Keep failed runs separate from subsequent
 qualified runs and bind release evidence to the actual tested source.
 
