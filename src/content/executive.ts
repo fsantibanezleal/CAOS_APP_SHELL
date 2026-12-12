@@ -45,7 +45,8 @@ export const EXEC_LIMITS = {
   /** The smallest rendered size of an illustration label, in CSS pixels (the gate reads it from the drawing). */
   minLabelPx: 9,
   /** A source that cites a file name or number in place of its link (a `.pdf` is allowed only beside a written-out https link). */
-  fileCitations: [/\bfile\s*\d/i, /\barchivo\s*\d/i, /\.pdf\b/i, /\bPublished on\b/i],
+  fileCitations: [/\bfile\s*\d/i, /\barchivo\s*\d/i, /\.pdf\b/i, /\bPublished on\b/i,
+    /^(?!.*https?:\/\/)[^<>\r\n]+\.(?:md|rst|txt|csv|tsv|json|ya?ml|ipynb|tex|bib|cff|py|r|rmd|jl|rs|go|c|cpp|h|[cm]?[jt]sx?|html?|svg|png|jpe?g|webp|zip|tar|gz|toml|ini|cfg|log|xlsx?|docx?|pptx?)[.,;:!?]?$/i],
   /** Promotional or client-bound wording (the view is general: never a client, never a pitch; Felipe 2026-10-13). Whole words, either case. */
   promotional: [/\bour\s+clients?\b/i, /\bnuestros?\s+clientes?\b/i, /\bcontact\s+us\b/i, /\bcontáctenos\b/i, /\bbuy\b/i, /\bcomprar\b/i, /\bprices?\b/i, /\bprecios?\b/i, /\boffers?\b/i, /\bofertas?\b/i],
 } as const;
@@ -371,7 +372,7 @@ export function sourceTextProblems(text: string, maxSentences?: number): string[
   const written = /https?:\/\//i.test(text);
   for (const re of EXEC_LIMITS.fileCitations) {
     if (re.source.includes('pdf') && written) continue;
-    const m = re.exec(text);
+    const m = re.exec(text.trim());
     if (m) out.push(`cites a file name or number in place of the link ("${m[0]}"); give the publication as the title and its https link as the url`);
   }
   return out;
