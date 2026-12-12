@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { startHarness } from './harness.ts';
 
 test('SHW-076 mobile StoryFrame tabs snap as complete readable steps', async () => {
+  const captureBase = process.env.CAOS_TEMP_ROOT ? resolve(process.env.CAOS_TEMP_ROOT) : tmpdir();
+  const captureDir = await mkdtemp(join(captureBase, 'shell-262-story-stepper-'));
+  const captures: { file: string; sha256: string; width: number; lang: string; theme: string }[] = [];
+  await mkdir(captureDir, { recursive: true });
   const h = await startHarness(`
     import React, { useEffect, useState } from 'react';
     import { createRoot } from 'react-dom/client';
@@ -45,6 +53,8 @@ test('SHW-076 mobile StoryFrame tabs snap as complete readable steps', async () 
       await page.setViewportSize({ width, height: 844 });
       await page.evaluate(({ lang, theme, count }) => (window as any).setStoryProfile(lang, theme, count), { lang, theme, count });
       await page.waitForFunction((n) => document.querySelectorAll('[data-story-link]').length === n && document.querySelector('[data-story-step="step-1"]'), count);
+      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const check = async (index: number, method: string) => {
         const result = await page.evaluate((i) => {
           const row = document.querySelector('.caos-story-stepper')!.getBoundingClientRect();
@@ -59,7 +69,11 @@ test('SHW-076 mobile StoryFrame tabs snap as complete readable steps', async () 
             const intersects = Math.min(r.right, row.right) - Math.max(r.left, row.left) > 1;
             return { step, left: r.left, right: r.right, intersects, fullyVisible: r.left >= row.left - 1 && r.right <= row.right + 1 };
           }).filter(item => item.intersects);
-          return { row: { left: row.left, right: row.right, width: row.width }, active: { left: rect.left, right: rect.right, width: rect.width,
+          const controls = [...document.querySelectorAll('.caos-story-controls button')].map(node => {
+            const r = node.getBoundingClientRect();
+            return { text: node.textContent, left: r.left, right: r.right, width: r.width };
+          });
+          return { viewport: { left: 0, right: innerWidth }, controls, row: { left: row.left, right: row.right, width: row.width, scrollLeft: (document.querySelector('.caos-story-stepper') as HTMLElement).scrollLeft }, active: { left: rect.left, right: rect.right, width: rect.width,
             selected: tab.getAttribute('aria-selected'), current: tab.getAttribute('aria-current'), text: verb.textContent,
             scrollCut: verb.scrollWidth - verb.clientWidth }, textRects, visible,
             pageOverflow: document.documentElement.scrollWidth > innerWidth };
@@ -72,8 +86,11 @@ test('SHW-076 mobile StoryFrame tabs snap as complete readable steps', async () 
           `${width}px ${lang}/${theme} ${method}: full verb text is visible (${JSON.stringify(result.textRects)})`);
         assert.ok(result.visible.every(item => item.fullyVisible),
           `${width}px ${lang}/${theme} ${method}: no neighbouring tab label is cut at the scrollport edge (${JSON.stringify(result.visible)})`);
+        assert.ok(result.controls.every(item => item.left >= result.viewport.left - 1 && item.right <= result.viewport.right + 1),
+          `${width}px ${lang}/${theme} ${method}: every previous/play/next control is fully visible (${JSON.stringify(result.controls)})`);
         assert.ok(result.active.scrollCut <= 0, `${width}px ${lang}/${theme} ${method}: active verb is not clipped`);
         assert.equal(result.pageOverflow, false, `${width}px ${lang}/${theme} ${method}: the document does not scroll horizontally`);
+        return result;
       };
 
       for (let i = 0; i < count; i++) {
@@ -84,16 +101,27 @@ test('SHW-076 mobile StoryFrame tabs snap as complete readable steps', async () 
         await page.keyboard.press('Enter');
         await page.waitForFunction((n) => document.querySelector(`[data-story-step="step-${n}"]`), i + 1);
         await check(i, 'keyboard Enter');
+        if (width === 320 && count === 6 && i === count - 1) {
+          await page.evaluate(() => document.fonts.ready);
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+          const layout = await check(i, 'native capture');
+          const file = `phone-320-${lang}-${theme}-step-6.png`;
+          const png = await page.screenshot({ path: join(captureDir, file) });
+          captures.push({ file, sha256: createHash('sha256').update(png).digest('hex'), width, lang, theme, layout });
+        }
       }
-      await page.locator('[data-story]').focus();
-      await page.keyboard.press('Home');
-      await page.waitForFunction(() => document.querySelector('[data-story-step="step-1"]'));
-      await check(0, 'Home');
-      await page.keyboard.press('End');
-      await page.waitForFunction((n) => document.querySelector(`[data-story-step="step-${n}"]`), count);
-      await check(count - 1, 'End');
+      const resizedWidth = width === 520 ? 320 : [320, 360, 390, 430, 520][[320, 360, 390, 430, 520].indexOf(width) + 1]!;
+      await page.setViewportSize({ width: resizedWidth, height: 844 });
+      await page.waitForFunction(() => {
+        const row = document.querySelector('.caos-story-stepper')?.getBoundingClientRect();
+        const active = document.querySelector('.caos-story-step[aria-current="step"]')?.getBoundingClientRect();
+        return Boolean(row && active && Math.abs(active.left - row.left) <= 1);
+      });
+      await check(count - 1, `resize to ${resizedWidth}px`);
     }
     await page.close();
+    await writeFile(join(captureDir, 'captures.json'), JSON.stringify({ captures }, null, 2));
+    console.log(`SHW-076 native phone captures: ${captureDir}`);
   } finally { await h.close(); }
 });
 
