@@ -62,6 +62,8 @@ const PLANTS = [
   { id: 'blank', check: 'G6', re: /is blank/, opts: { routes: '/app' } },
   { id: 'small', check: 'G6', re: /draws on \d+% of its stage/, opts: { routes: '/app' } },
   { id: 'stage-floor', check: 'G6', re: /the drawing of .* keeps \d+ px under its note \(floor 140 px\)/, opts: { routes: '/app' } },
+  // SHG-101: a tall real painted body cannot compensate for an overflowing outer figure.
+  { id: 'plotcard-region-overflow', check: 'G6', re: /PlotCard body extends outside its outer figure/, opts: { routes: '/app', sizes: '390x844' } },
   { id: 'repeat-ticks', check: 'G6', re: /axis tick label\(s\) repeat the label before them/, opts: { routes: '/app' } },
   // shell 0.18.0: a chart's named x ticks are measured as its other ticks are: two ticks with one name fail G6
   { id: 'named-ticks-repeat', check: 'G6', re: /named x tick label\(s\) repeat another tick's label \("deduplicated"\)/, opts: { routes: '/app' } },

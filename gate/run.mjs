@@ -720,6 +720,7 @@ export async function runGate(o) {
     }
     // a filling card whose note leaves its drawing under the floor (CAOS_APP_SHELL#95); below 1280 px the document scrolls
     if (big) for (const c of f.fillStages ?? []) if (c.h < opt.stageFloor) fail('G6', where, `the drawing of ${c.label} keeps ${Math.round(c.h)} px under its note (floor ${opt.stageFloor} px)`);
+    for (const region of f.plotCardRegionOverflow ?? []) fail('G6', where, `${region.label}: PlotCard ${region.region} extends outside its outer figure by ${Math.round(region.overflow)} px`);
     for (const m of await page.evaluate(() => window.__caosGate.drawingText())) fail('G10', where, m);
     if (s.lang === 'es') for (const m of await page.evaluate(() => window.__caosGate.decimals())) fail('G11', where, m);
     for (const m of await page.evaluate(() => window.__caosGate.brokenValues())) fail('G19', where, m);
