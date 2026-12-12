@@ -2,6 +2,101 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { startHarness } from './harness.ts';
 
+test('SHW-076 mobile StoryFrame tabs snap as complete readable steps', async () => {
+  const h = await startHarness(`
+    import React, { useEffect, useState } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { MemoryRouter, useLocation, useNavigate } from 'react-router';
+    import { StoryFrame } from './src/workbench/StoryFrame';
+    import { useLangStore } from './src/lib/lang';
+    const verbs = [
+      { en: 'Read the case', es: 'Leer el caso' },
+      { en: 'Compare the evidence', es: 'Comparar la evidencia' },
+      { en: 'Find the turning point', es: 'Encontrar el punto de inflexión' },
+      { en: 'Inspect the model assumptions', es: 'Inspeccionar los supuestos del modelo' },
+      { en: 'Review the complete sensitivity analysis', es: 'Revisar el análisis completo de sensibilidad' },
+      { en: 'Inspect all documented evidence for the final decision', es: 'Inspeccionar toda la evidencia documentada para la decisión final' },
+    ];
+    function App() {
+      const [count, setCount] = useState(6);
+      const location = useLocation(), navigate = useNavigate();
+      useEffect(() => {
+        (window as any).setStoryProfile = (lang: 'en' | 'es', theme: 'light' | 'dark', nextCount: 3 | 6) => {
+          useLangStore.getState().setLang(lang);
+          document.documentElement.setAttribute('data-theme', theme);
+          setCount(nextCount);
+          navigate('/story/step-1');
+        };
+      }, [navigate]);
+      const activeId = location.pathname.split('/').pop() || 'step-1';
+      const steps = verbs.slice(0, count).map((verb, i) => ({ id: 'step-' + (i + 1), number: i + 1, verb,
+        headline: { en: 'Evidence from the same observed history', es: 'Evidencia de la misma historia observada' },
+        summary: 'Recorded case', href: '/story/step-' + (i + 1), accent: 1, stage: <p>Actual stage</p>, panel: <p>Evidence panel</p> }));
+      return <StoryFrame steps={steps} activeId={activeId} onStepChange={() => {}} />;
+    }
+    createRoot(document.getElementById('root')!).render(<MemoryRouter initialEntries={['/story/step-1']}><App /></MemoryRouter>);
+  `);
+  try {
+    const page = await h.browser.newPage();
+    await page.goto(h.address);
+    const tabs = page.locator('[data-story-link]');
+    await tabs.last().waitFor();
+    for (const width of [320, 360, 390, 430, 520]) for (const lang of ['en', 'es']) for (const theme of ['light', 'dark']) for (const count of [3, 6]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(({ lang, theme, count }) => (window as any).setStoryProfile(lang, theme, count), { lang, theme, count });
+      await page.waitForFunction((n) => document.querySelectorAll('[data-story-link]').length === n && document.querySelector('[data-story-step="step-1"]'), count);
+      const check = async (index: number, method: string) => {
+        const result = await page.evaluate((i) => {
+          const row = document.querySelector('.caos-story-stepper')!.getBoundingClientRect();
+          const links = [...document.querySelectorAll('[data-story-link]')];
+          const tab = links[i] as HTMLElement;
+          const rect = tab.getBoundingClientRect();
+          const verb = tab.querySelector('.caos-story-step-verb')!;
+          const range = document.createRange(); range.selectNodeContents(verb);
+          const textRects = [...range.getClientRects()].map(r => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom }));
+          const visible = links.map((node, step) => {
+            const r = node.getBoundingClientRect();
+            const intersects = Math.min(r.right, row.right) - Math.max(r.left, row.left) > 1;
+            return { step, left: r.left, right: r.right, intersects, fullyVisible: r.left >= row.left - 1 && r.right <= row.right + 1 };
+          }).filter(item => item.intersects);
+          return { row: { left: row.left, right: row.right, width: row.width }, active: { left: rect.left, right: rect.right, width: rect.width,
+            selected: tab.getAttribute('aria-selected'), current: tab.getAttribute('aria-current'), text: verb.textContent,
+            scrollCut: verb.scrollWidth - verb.clientWidth }, textRects, visible,
+            pageOverflow: document.documentElement.scrollWidth > innerWidth };
+        }, index);
+        assert.equal(result.active.selected, 'true', `${width}px ${lang}/${theme} ${method}: active tab ${index + 1} is selected`);
+        assert.equal(result.active.current, 'step', `${width}px ${lang}/${theme} ${method}: active tab has current-step semantics`);
+        assert.ok(result.active.left >= result.row.left - 1 && result.active.right <= result.row.right + 1,
+          `${width}px ${lang}/${theme} ${method}: active tab is complete in the scrollport (${result.active.left}–${result.active.right}; row ${result.row.left}–${result.row.right})`);
+        assert.ok(result.textRects.length > 0 && result.textRects.every(r => r.left >= result.row.left - 1 && r.right <= result.row.right + 1),
+          `${width}px ${lang}/${theme} ${method}: full verb text is visible (${JSON.stringify(result.textRects)})`);
+        assert.ok(result.visible.every(item => item.fullyVisible),
+          `${width}px ${lang}/${theme} ${method}: no neighbouring tab label is cut at the scrollport edge (${JSON.stringify(result.visible)})`);
+        assert.ok(result.active.scrollCut <= 0, `${width}px ${lang}/${theme} ${method}: active verb is not clipped`);
+        assert.equal(result.pageOverflow, false, `${width}px ${lang}/${theme} ${method}: the document does not scroll horizontally`);
+      };
+
+      for (let i = 0; i < count; i++) {
+        await tabs.nth(i).click();
+        await page.waitForFunction((n) => document.querySelector(`[data-story-step="step-${n}"]`), i + 1);
+        await check(i, 'pointer');
+        await tabs.nth(i).focus();
+        await page.keyboard.press('Enter');
+        await page.waitForFunction((n) => document.querySelector(`[data-story-step="step-${n}"]`), i + 1);
+        await check(i, 'keyboard Enter');
+      }
+      await page.locator('[data-story]').focus();
+      await page.keyboard.press('Home');
+      await page.waitForFunction(() => document.querySelector('[data-story-step="step-1"]'));
+      await check(0, 'Home');
+      await page.keyboard.press('End');
+      await page.waitForFunction((n) => document.querySelector(`[data-story-step="step-${n}"]`), count);
+      await check(count - 1, 'End');
+    }
+    await page.close();
+  } finally { await h.close(); }
+});
+
 test('SHW-055 six story tabs stay on one reachable row at mobile tablet and desktop widths', async () => {
   const h = await startHarness(`
     import React, { useState } from 'react';
