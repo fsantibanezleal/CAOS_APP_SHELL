@@ -181,7 +181,7 @@ export const EXEC_LIMITS = {
   citations: [/\(\s*Source/i, /\[\d+\]/, /\(\s*ECB/, /\(\w[^()]*\d{4}\)/],
   minLabelPx: 9,
   fileCitations: [/\bfile\s*\d/i, /\barchivo\s*\d/i, /\.pdf\b/i, /\bPublished on\b/i,
-    /^(?!https?:\/\/)[^\s<>]+\.(?:md|rst|txt|csv|tsv|json|ya?ml|ipynb|tex|bib|cff|py|r|rmd|jl|rs|go|c|cpp|h|[cm]?[jt]sx?|html?|svg|png|jpe?g|webp|zip|tar|gz|toml|ini|cfg|log|xlsx?|docx?|pptx?)[.,;:!?]?$/i],
+    /^(?!.*https?:\/\/)[^<>\r\n]+\.(?:md|rst|txt|csv|tsv|json|ya?ml|ipynb|tex|bib|cff|py|r|rmd|jl|rs|go|c|cpp|h|[cm]?[jt]sx?|html?|svg|png|jpe?g|webp|zip|tar|gz|toml|ini|cfg|log|xlsx?|docx?|pptx?)[.,;:!?]?$/i],
   promotional: [/\bour\s+clients?\b/i, /\bnuestros?\s+clientes?\b/i, /\bcontact\s+us\b/i, /\bcontáctenos\b/i, /\bbuy\b/i, /\bcomprar\b/i, /\bprices?\b/i, /\bprecios?\b/i, /\boffers?\b/i, /\bofertas?\b/i],
 };
 /** The floors of the view as [min, max] counts of rows; a copy of EXEC_FLOORS of src/content/executive.ts (and of the schema's minItems and maxItems). */

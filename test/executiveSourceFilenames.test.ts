@@ -9,6 +9,7 @@ const filenames = [
   'README.md', 'benchmark.csv', 'data.json', 'experiment.ipynb', 'method.tex',
   'CITATION.cff', 'worker.py', 'index.tsx', 'reference.html', 'figure.svg',
   'docs/métricas.yaml', 'C:\\reports\\clustering.xlsx', ' ./source/solver.rs ',
+  'annual report.csv', 'C:\\Research Data\\run.ipynb', 'docs/source notes/reference data.json',
 ];
 const publications = [
   'Robust Correlation Clustering', 'Data-aware clustering, version 3.4',

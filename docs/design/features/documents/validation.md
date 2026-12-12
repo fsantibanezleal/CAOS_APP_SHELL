@@ -16,8 +16,9 @@ All three schema-version authorities are checked together. Existing numeric fixt
 SHD-093 closes the filename-only citation gap without changing source URL fields
 or schema versions. A whole trimmed title/note matching a common file extension
 is refused by the same additional non-global regex in both semantic and rendered
-guards. The expression accepts Unicode basenames and slash/backslash paths; its
-leading negative lookahead excludes direct HTTP/HTTPS resource text. Existing
+guards. The expression accepts Unicode and spaced basenames and slash/backslash
+paths; its negative lookahead excludes HTTP/HTTPS resource text anywhere in the
+candidate. Existing
 file-number, PDF, publication-date and sentence rules remain. A descriptive title
 such as "Node.js documentation" is not a filename-only value. This bounded
 heuristic does not claim to identify every possible filesystem name.

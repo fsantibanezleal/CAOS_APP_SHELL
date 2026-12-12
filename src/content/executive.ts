@@ -46,7 +46,7 @@ export const EXEC_LIMITS = {
   minLabelPx: 9,
   /** A source that cites a file name or number in place of its link (a `.pdf` is allowed only beside a written-out https link). */
   fileCitations: [/\bfile\s*\d/i, /\barchivo\s*\d/i, /\.pdf\b/i, /\bPublished on\b/i,
-    /^(?!https?:\/\/)[^\s<>]+\.(?:md|rst|txt|csv|tsv|json|ya?ml|ipynb|tex|bib|cff|py|r|rmd|jl|rs|go|c|cpp|h|[cm]?[jt]sx?|html?|svg|png|jpe?g|webp|zip|tar|gz|toml|ini|cfg|log|xlsx?|docx?|pptx?)[.,;:!?]?$/i],
+    /^(?!.*https?:\/\/)[^<>\r\n]+\.(?:md|rst|txt|csv|tsv|json|ya?ml|ipynb|tex|bib|cff|py|r|rmd|jl|rs|go|c|cpp|h|[cm]?[jt]sx?|html?|svg|png|jpe?g|webp|zip|tar|gz|toml|ini|cfg|log|xlsx?|docx?|pptx?)[.,;:!?]?$/i],
   /** Promotional or client-bound wording (the view is general: never a client, never a pitch; Felipe 2026-10-13). Whole words, either case. */
   promotional: [/\bour\s+clients?\b/i, /\bnuestros?\s+clientes?\b/i, /\bcontact\s+us\b/i, /\bcontáctenos\b/i, /\bbuy\b/i, /\bcomprar\b/i, /\bprices?\b/i, /\bprecios?\b/i, /\boffers?\b/i, /\bofertas?\b/i],
 } as const;
