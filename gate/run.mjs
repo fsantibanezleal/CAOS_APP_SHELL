@@ -436,6 +436,7 @@ export async function runGate(o) {
         // and language of the gate matrix (known defect 59, 0.24.0): a card grows with its text, so a layout that holds at
         // 1280 in English can overlap on a phone or in Spanish.
         const calloutChecks = async (page, at, f) => {
+          if (f.calls.length < 3) fail('G21', at, `stage has ${f.calls.length} visible anchored callouts; ADR-0082 requires at least 3`);
           for (const call of f.calls) {
             if (!call.value?.trim() || !call.unit?.trim()) fail('G21', at, `callout ${call.id} has no value or unit`);
             const expected = `${call.value ?? ''} ${call.unit ?? ''}`.replace(/\s+/g, ' ').trim();
@@ -487,7 +488,6 @@ export async function runGate(o) {
             const share = (f.layout.width * f.layout.height) / (w * h);
             if (share < 0.8) fail('G21', at, `story stage and docked panel cover ${(100 * share).toFixed(1)}% of the viewport (floor 80%, ADR-0082)`);
           }
-          if (f.calls.length < 3) fail('G21', at, `stage has ${f.calls.length} visible anchored callouts; ADR-0082 requires at least 3`);
           await calloutChecks(page, at, f);
           visited.push({ route, step: f.step, hrefs: f.links.map((x) => x.href) });
           drain(sink, at);
