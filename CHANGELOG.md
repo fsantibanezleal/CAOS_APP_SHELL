@@ -1,3 +1,15 @@
+## Unreleased
+
+### Fixed
+
+- Required gate captures use unique exclusive paths and an append-only state/byte/hash ledger. Distinct executive tabs and normal/wide Focus states are retained. Screenshot failures report G14, failed-state images remain inspectable, and final verification occurs before verdict/counts. Native PNG bytes require matching CSS dimensions and bounded valid decompression/scanlines in addition to CRCs. Index/report write failures cannot leave an accepted completion marker (issue #249).
+- The development/test Router baseline is exact 8.5.3; the library's consumer peer ranges remain unchanged. The previous lock reported development dependency advisories with different exposure conditions, including server-rendering features and browser route matching. No exploitation claim is made (issue #251).
+
+### Adoption
+
+- Run each gate with a fresh external output, for example `npm run gate -- --out <temp-root>/<product>/<run>`. A reused manifest, report/index or nonempty capture folder is refused without deleting prior evidence. Retain and inspect the new `captures.jsonl`, its report reference and every selected image; successful-attempt and retained-image counts can differ when a changing state produced a diagnostic image.
+- The complete template gate must pass on the packed candidate before shell publication, then again on the exact published package before template release and product adoption. Existing navigation/layout/check timeouts and capture-selection scope remain binding. These notes describe unreleased source, not a published or accepted release.
+
 ## [0.26.004] - 2026-11-30
 
 ### Fixed
