@@ -581,7 +581,7 @@ export function installLib() {
       repeatedTicks: [...document.querySelectorAll('[data-ticks-repeat]')]
         .filter((el) => visible(el) && Number(el.getAttribute('data-ticks-repeat')) > 0)
         .map((el) => ({ label: describe(el.closest('[data-plot]') || el), n: Number(el.getAttribute('data-ticks-repeat')), names: el.getAttribute('data-ticks-repeated') || '' })),
-      // SHG-100: a tall drawing outside a smaller figure is not a contained PlotCard.
+      // SHG-101: a tall drawing outside a smaller figure is not a contained PlotCard.
       // Measure owned regions against their figure, not against the viewport: a tall card may legitimately scroll.
       plotCardRegionOverflow: [...document.querySelectorAll('.caos-plot')].filter(visible).flatMap((card) => {
         const figure = card.getBoundingClientRect();

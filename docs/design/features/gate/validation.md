@@ -165,4 +165,4 @@ values in the reader's language and its panel carries one sentence of evidence.
 
 ## PlotCard region containment (issue 259)
 
-- SHG-100. A planted card keeps a real painted drawing and existing stage-floor evidence while its direct body extends beyond the outer figure. G6 must report that body/figure contradiction rather than accept a sufficiently tall or painted body. The clean fixture and normal-flow cards remain positive controls; no floor, route or existing check is relaxed.
+- SHG-101. A planted card keeps a real painted drawing and existing stage-floor evidence while its direct body extends beyond the outer figure. G6 must report that body/figure contradiction rather than accept a sufficiently tall or painted body. The clean fixture and normal-flow cards remain positive controls; no floor, route or existing check is relaxed.
