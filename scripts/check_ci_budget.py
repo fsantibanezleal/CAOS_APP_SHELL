@@ -5,6 +5,7 @@ Fails when a workflow:
     develop/main/master;
   - has no top-level concurrency group;
   - has an actual job without a literal integer timeout-minutes from 1 to 30;
+  - calls a reusable workflow whose actual job timeouts this guard cannot inspect;
   - installs the training stack (precompute lane, pipeline requirements, torch & co.);
   - runs a training, pipeline, bake or benchmark entry point;
   - runs a test suite in a product repo (data-pipeline/ or requirements-precompute.txt):
@@ -85,7 +86,11 @@ def check_workflow(path: Path, product: bool) -> list[str]:
     if not jobs:
         errs.append(f"{name}: no supported jobs found for timeout-minutes verification")
     for j, value, count, r in jobs:
-        if count == 0 and not r:
+        if r:
+            # A caller's timeout cannot bound jobs in another workflow. This
+            # stdlib guard does not resolve callees, so it cannot admit one.
+            errs.append(f"{name}: job '{j}' reusable workflow has unverified actual timeout-minutes")
+        elif count == 0:
             errs.append(f"{name}: job '{j}' has no timeout-minutes (ADR-0074 rule 5)")
         elif count > 1 or (count == 1 and re.fullmatch(r"(?:[1-9]|[12][0-9]|30)(?:\s+#.*)?", value or "") is None):
             errs.append(f"{name}: job '{j}' timeout-minutes must be one literal integer from 1 to 30 (ADR-0074 rule 5)")
