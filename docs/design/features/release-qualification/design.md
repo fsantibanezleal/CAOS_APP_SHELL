@@ -60,6 +60,30 @@ The numeric members of this closed value-IR are exactly `{kind:"number",value:N}
 
 The shared CLI parser preserves case-sensitive FLAGS membership, ignored positional tokens, consuming a following value even when it starts `--`, repeated-key last assignment, current unknown/equals-looking key and `--` behavior, exact Number conversion including empty-string zero/NaN, present false Boolean flags and undefined deletion. Absent wideFont remains deleted. The bin parses before its existing gate try/catch and preserves actual error order and status2 missing-brand/status1 wrong-brand assertions. No executing-bin metadata import, second parser, friendly coercion or new CLI validation policy is selected; downstream strict metadata may refuse a numeric value without rewriting the actual parser's result.
 
+### Same-instance adapter execution ports
+
+The thin adapter creates exactly one actual branded declaration instance before importing execution dependencies. It supplies private source-owned ordinary-function gateways for the exact11 ports below. Gateways remain unbound until the complete actual source/catalog and every input/reference/whole-assignment join is admitted. The source-owned dependency loader then imports the real named functions, validates every slot as an own data function and atomically publishes a shallow frozen binding map exactly once. A failed binding leaves that map null/unbound and latches failure for the attempt; no partial publication or retry upgrades failure. Getter/Proxy maps, missing/extra slots and JSON functions refuse. Any premature gateway call fails before a real port and latches the attempt.
+
+| Factory port | Actual module (relative to self-test where applicable) | Named export |
+|---|---|---|
+| `spawnSync` | `node:child_process` | `spawnSync` |
+| `createServer` | `node:http` | `createServer` |
+| `existsSync` | `node:fs` | `existsSync` |
+| `readdirSync` | `node:fs` | `readdirSync` |
+| `readFileSync` | `node:fs` | `readFileSync` |
+| `statSync` | `node:fs` | `statSync` |
+| `writeFileSync` | `node:fs` | `writeFileSync` |
+| `build` | `esbuild` | `build` |
+| `buildFixture` | `./gate-fixture/build.mjs` | `buildFixture` |
+| `makePlant` | `./gate-fixture/build.mjs` | `makePlant` |
+| `runGate` | `../gate/run.mjs` | `runGate` |
+
+A gateway uses an ordinary function and `Reflect.apply(actualFunction, undefined, args)`, preserving the original bare named-import receiver, original argument references, exact synchronous return or promise object and thrown error identity. Never make all gateways async, reconstruct execution options from metadata or alter callback/hook/helper bodies. Same-instance callbacks and the original servers/document closure survive validation, binding and registration. After binding no new execution/cleanup lifetime policy is introduced; original Node before/test/after behavior and the separately reviewed trusted parent remain controlling.
+
+The source graph has two phases. Before admission, only source-owned stdlib metadata operations, `release-qualification.mjs`, the pure declaration factory, coordinated options helper, source catalog/verified AST reader and actual shared CLI parser are used. The real gate/fixture/esbuild/http/child-process execution modules and Node registration attach point are not reached by malformed or foreign selection. After full admission, actual source/profile-bound dependency imports provide the exact table, then atomic bind precedes every Node test/group/hook attachment. Node registration has exactly the original `node:test` named exports `after`, `before`, `describe` and `test`; forwarding must retain their original bare-call receiver, overload, original callback/options references and order. No input JSON supplies a callable or an execution identity.
+
+Pure source/VM control adapters may load the actual verified pure dependency graph under authored actuator denials, with exact source/hash/profile evidence; these adapters are not execution attestation. Preserve all original eight refusal predicates, all domain/runtime limits and the unchanged original callback/hook bodies. Any demonstrated instrumentation constraint needs explicit evidence/review; never count a missing module, parse/link/setup error or changed predicate as successful refusal. Trusted image/dependency/receipt/provider authority and real execution remain separate open gates.
+
 ## Portable source image and artifact DAG
 
 Use a new external exact Git-blob execution image. A trusted parent independently resolves actual repository/commit/tree/object membership and every regular tracked path/mode/raw blob. No newline normalization or checkout equality assumption is allowed. The source-content digest covers canonical ordered entry tuples; actual origin commit/tree and manifest payload digest remain separate external facts. Include all relevant code, helpers, fixtures/assets, defaults, CLI, package/lock, tests, SDD, producer, solver, aggregate, workflow and publication code. No generated catalog/profile/cost/assignment or committed carrier/profile-hash pin joins its own source universe.
