@@ -335,3 +335,168 @@ test('adversarial: shard selection refuses incomplete or ambiguous assignments b
     assert.equal(hash(runtime), before, 'test-only TDD must preserve actual runtime bytes');
   }
 });
+
+// Exercise the real pure factory in a fresh ordinary Node child. This keeps
+// callback source bytes independent of the parent's tsx transform/cache.
+const factoryPreservationSource = String.raw`
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const request = JSON.parse(process.argv[1]);
+const baseline = JSON.parse(readFileSync(request.baseline, 'utf8')).registration;
+const sourcePath = join(request.root, 'test/gate-selftest-cases.mjs');
+const before = readFileSync(sourcePath);
+const source = before.toString('utf8');
+const digest = raw => createHash('sha256').update(raw).digest('hex');
+const { createGateSelftestDeclarations } = await import(pathToFileURL(sourcePath).href);
+let actuatorCalls = 0;
+const ports = Object.fromEntries(['spawnSync', 'createServer', 'existsSync', 'readdirSync', 'readFileSync', 'statSync', 'writeFileSync', 'build', 'buildFixture', 'makePlant', 'runGate'].map(name => [name, () => { actuatorCalls++; throw Error('DENIED FACTORY ACTUATOR: ' + name); }]));
+const make = cap => createGateSelftestDeclarations({ root: '@owned-source-role', work: '@owned-external-work-role', cap, ports });
+const groupPath = group => { const path = []; for (let value = group; value; value = value.parent) path.unshift(value.name); return path; };
+function observe(instance, selected) {
+  const observed = { cases: [], groups: [], hooks: [], events: [] }, stack = [];
+  const node = {
+    test(name, options, callback) {
+      const argc = arguments.length;
+      if (typeof options === 'function') { callback = options; options = {}; }
+      const row = instance.cases.find(candidate => candidate.name === name);
+      assert.ok(row && selected.includes(row));
+      assert.equal(callback, row.callback, 'Node receives the retained actual case function');
+      assert.equal(argc, row.optionsPresent ? 3 : 2);
+      if (row.optionsPresent) assert.equal(options, row.options, 'Node receives the original options object');
+      else assert.deepEqual(options, row.options);
+      assert.deepEqual(stack, groupPath(row.group));
+      observed.cases.push(name); observed.events.push('case:' + name);
+    },
+    describe(name, options, callback) {
+      const argc = arguments.length;
+      if (typeof options === 'function') { callback = options; options = {}; }
+      const group = instance.groups.find(candidate => candidate.name === name);
+      assert.ok(group); assert.equal(argc, group.optionsPresent ? 3 : 2);
+      if (group.optionsPresent) assert.equal(options, group.options); else assert.deepEqual(options, group.options);
+      assert.notEqual(callback, group.callback, 'registration wrapper is distinct from original declaration provenance');
+      assert.ok(source.includes(Function.prototype.toString.call(group.callback)));
+      observed.groups.push(name); observed.events.push('group:' + name); stack.push(name);
+      try { callback(); } finally { stack.pop(); }
+    },
+    before(callback) { hook('before', callback); },
+    after(callback) { hook('after', callback); },
+  };
+  function hook(kind, callback) {
+    const row = instance.hooks.find(candidate => candidate.kind === kind && candidate.callback === callback);
+    assert.ok(row, 'Node receives an actual hook from this declaration instance');
+    assert.deepEqual(stack, groupPath(row.group));
+    observed.hooks.push(kind); observed.events.push(kind + ':' + stack.join('/'));
+    // No hook function is invoked.
+  }
+  instance.register(node, selected);
+  assert.deepEqual(observed.cases, instance.cases.filter(row => selected.includes(row)).map(row => row.name));
+  return observed;
+}
+const full = make(1);
+assert.equal(full.cases.length, baseline.cases.length);
+assert.equal(full.groups.length, baseline.groups.length);
+assert.equal(full.hooks.length, baseline.hooks.length);
+for (const [index, row] of full.cases.entries()) {
+  const original = baseline.cases[index];
+  assert.equal(row.name, original.name); assert.deepEqual(groupPath(row.group), original.group);
+  assert.equal(row.optionsPresent, original.options_present); assert.deepEqual(row.options, original.options);
+  assert.equal(Function.prototype.toString.call(row.callback), original.callback.source);
+  assert.equal(digest(Function.prototype.toString.call(row.callback)), original.callback.source_sha256);
+}
+for (const [index, row] of full.hooks.entries()) {
+  const original = baseline.hooks[index];
+  assert.equal(row.kind, original.kind); assert.deepEqual(groupPath(row.group), original.group);
+  assert.equal(Function.prototype.toString.call(row.callback), original.callback.source);
+}
+for (const [index, group] of full.groups.entries()) {
+  assert.equal(group.name, baseline.groups[index].name);
+  assert.equal(group.optionsPresent, baseline.groups[index].options_present);
+  assert.deepEqual(group.options, baseline.groups[index].options);
+  // Original declaration code and Node replay wrapper have separate identities.
+  assert.ok(source.includes(Function.prototype.toString.call(group.callback)));
+}
+assert.equal(Object.isFrozen(full.cases), true); assert.equal(Object.isFrozen(full.rootEvents), true);
+assert.equal(Object.isFrozen(full.bindings.PLANTS), false, 'do not deep-freeze original captured execution data');
+for (const [index, value] of full.bindings.PLANTS.entries()) assert.equal(value, full.capturedDescriptors.plants[index]);
+for (const [index, value] of full.bindings.LEGIT.entries()) assert.equal(value, full.capturedDescriptors.legitimate[index]);
+const results = [];
+const all = observe(full, full.cases);
+assert.equal(all.groups.length, baseline.groups.length); assert.equal(all.hooks.length, baseline.hooks.length);
+results.push({ id: 'full', cases: all.cases.length, groups: all.groups.length, hooks: all.hooks.length });
+for (const kind of ['standalone', 'document', 'plant', 'legitimate']) {
+  const instance = make(1);
+  const groupIndex = { document: 0, plant: 1, legitimate: 2 }[kind];
+  const row = kind === 'standalone' ? instance.cases.find(candidate => candidate.group === null)
+    : instance.cases.find(candidate => candidate.group === instance.groups[groupIndex]);
+  assert.ok(row);
+  const observed = observe(instance, [row]);
+  assert.equal(observed.cases.length, 1);
+  assert.equal(observed.groups.length, kind === 'standalone' ? 0 : 1);
+  assert.deepEqual(observed.hooks, kind === 'document' ? ['before', 'before'] : kind === 'plant' ? ['before', 'after'] : ['before']);
+  results.push({ id: kind, cases: observed.cases.length, groups: observed.groups.length, hooks: observed.hooks.length });
+}
+let mutationPortCalls = 0;
+const mutationPorts = { test() { mutationPortCalls++; }, describe() { mutationPortCalls++; }, before() { mutationPortCalls++; }, after() { mutationPortCalls++; } };
+const owned = make(1), foreign = make(1);
+assert.notEqual(owned.cases[0].callback, foreign.cases[0].callback);
+assert.throws(() => owned.register(mutationPorts, [foreign.cases[0]]));
+assert.equal(mutationPortCalls, 0, 'same-text foreign case refuses before Node attachment');
+assert.throws(() => owned.rootEvents.push(foreign.hooks[0]));
+assert.equal(mutationPortCalls, 0, 'foreign hook cannot mutate the registry event shell');
+assert.throws(() => owned.register(mutationPorts, []));
+assert.throws(() => owned.register(mutationPorts, [owned.cases[0], owned.cases[0]]));
+assert.equal(mutationPortCalls, 0);
+const changed = make(1), selected = [changed.cases.find(row => row.group === null)];
+Object.defineProperty(selected[0].options, 'skip', { value: true, enumerable: false });
+assert.throws(() => changed.register(mutationPorts, selected));
+assert.equal(mutationPortCalls, 0, 'hidden skip cannot attach a hook/test');
+const getter = make(1); let getterCalls = 0;
+Object.defineProperty(getter.cases[0].options, 'timeout', { get() { getterCalls++; return 1; } });
+assert.throws(() => getter.register(mutationPorts, [getter.cases[0]]));
+assert.equal(getterCalls, 0); assert.equal(mutationPortCalls, 0);
+const reordered = make(1); reordered.bindings.PLANTS.reverse();
+assert.throws(() => reordered.register(mutationPorts, [reordered.cases[0]]));
+assert.equal(mutationPortCalls, 0, 'changed actual iteration references refuse before Node attachment');
+for (const cap of [undefined, 1, 2, 3, 4]) {
+  const instance = make(cap);
+  assert.equal(instance.groups[1].options.concurrency, Math.min(cap ?? 4, 4));
+  assert.equal(instance.groups[2].options.concurrency, Math.min(cap ?? 4, 3));
+}
+assert.equal(actuatorCalls, 0);
+assert.equal(digest(readFileSync(sourcePath)), digest(before), 'source controls cannot edit the actual factory');
+process.stdout.write(JSON.stringify({ scope: 'Actual factory/source/registration controls only, no callback/hook/native execution or qualification',
+  factory_sha256: digest(before), original_callbacks_matched: full.cases.length,
+  original_hook_sources_matched: full.hooks.length, original_group_provenance_in_source: full.groups.length,
+  results, invalid_mutation_port_calls: mutationPortCalls, getter_calls: getterCalls, actuator_calls: actuatorCalls,
+  actual_cap_profiles_checked: 5, function_identity_domain: 'same declaration instance only; group replay wrapper explicitly distinct',
+}));
+`;
+
+test('adversarial: registration preserves callbacks options hooks and the complete clean matrix', { timeout: 30_000 }, () => {
+  assert.ok(baselineRegistration && registrationScratch, 'setup: coherent actual original source census must succeed first');
+  const before = hash(join(root, 'test/gate-selftest-cases.mjs'));
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', factoryPreservationSource,
+    JSON.stringify({ root, baseline: join(registrationScratch, 'full-mode.stdout.json') })], {
+    cwd: root, encoding: 'utf8', timeout: 20_000, maxBuffer: 2 * 1024 * 1024,
+    env: { ...process.env, TEMP: registrationScratch, TMP: registrationScratch, CAOS_TEMP_ROOT: registrationScratch,
+      NODE_OPTIONS: '', NODE_PATH: '' },
+  });
+  writeFileSync(join(registrationScratch, 'factory.stdout.json'), child.stdout ?? '');
+  writeFileSync(join(registrationScratch, 'factory.stderr.log'), child.stderr ?? '');
+  writeFileSync(join(registrationScratch, 'factory.child.json'), JSON.stringify({
+    scope: 'Exact owned pure factory control child, synchronously waited; no native actuator',
+    pid: child.pid, status: child.status, signal: child.signal, error: child.error?.message ?? null, source_sha256: before,
+  }, null, 2) + '\n');
+  assert.equal(child.error, undefined, 'setup: pure factory control must launch and settle');
+  assert.ok(Number.isSafeInteger(child.pid) && child.pid > 0);
+  assert.equal(child.signal, null); assert.equal(child.status, 0, child.stderr);
+  assert.equal(child.stderr, '');
+  const actual = JSON.parse(child.stdout);
+  assert.equal(actual.original_callbacks_matched, baselineRegistration.registration.case_count);
+  assert.equal(actual.original_hook_sources_matched, baselineRegistration.registration.hook_count);
+  assert.equal(actual.actuator_calls, 0); assert.equal(actual.invalid_mutation_port_calls, 0);
+  assert.equal(hash(join(root, 'test/gate-selftest-cases.mjs')), before);
+});
