@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inspectGateSelftestDeclarations } from './gate-selftest-cases.mjs';
-import { canonicalJSON } from './release-qualification.mjs';
+import { canonicalJSON, sha256, validateGateAssignment, GateSelectionError } from './release-qualification.mjs';
 
 const kernel0 = (() => {
 const fail = message => { throw Object.assign(new Error('Gate numeric metadata: ' + message), { code: 'ERR_GATE_CATALOG', reason: 'NUMBER' }); };
@@ -944,4 +944,35 @@ function deriveGateSelftestCatalog({ sourceRoot, reader, declarations, cap, cliP
 
 return Object.freeze({ deriveGateSelftestCatalog });
 })();
-export const { deriveGateSelftestCatalog } = kernel5;
+const CATALOG_INSTANCES = new WeakMap();
+const { deriveGateSelftestCatalog: deriveCatalogFromActualSource } = kernel5;
+
+/** A catalog object is owned by the exact factory that generated it. */
+export function deriveGateSelftestCatalog(options) {
+  const original = inspectGateSelftestDeclarations(options.declarations);
+  const catalog = deriveCatalogFromActualSource(options);
+  CATALOG_INSTANCES.set(catalog, Object.freeze({ instance: original.instance, fingerprint: sha256(canonicalJSON(catalog)) }));
+  return catalog;
+}
+
+/** Complete whole-map SOURCE selection only. No execution qualification. */
+export function selectGateSelftestCases({ catalog, declarations, assignment, expectedJoins, index }) {
+  // Lookup precedes every catalog property read, including Proxy/getter traps.
+  const owned = CATALOG_INSTANCES.get(catalog);
+  if (!owned) throw Object.assign(new Error('Gate catalog: foreign catalog instance'), { code: 'ERR_GATE_CATALOG', reason: 'FOREIGN_CATALOG' });
+  const original = inspectGateSelftestDeclarations(declarations);
+  if (owned.instance !== original.instance) throw Object.assign(new Error('Gate catalog: foreign declaration instance'), { code: 'ERR_GATE_CATALOG', reason: 'FOREIGN_INSTANCE' });
+  const actualDigest = sha256(canonicalJSON(catalog));
+  if (actualDigest !== owned.fingerprint) throw Object.assign(new Error('Gate catalog: source metadata changed'), { code: 'ERR_GATE_CATALOG', reason: 'CATALOG_DRIFT' });
+  if (Object.is(index, -0)) throw new GateSelectionError('SHARD_INDEX', 'negative zero is not a canonical shard index');
+  const selection = validateGateAssignment(assignment, expectedJoins, catalog.cases.map(row => row.id), index);
+  if (expectedJoins.catalog_sha256 !== actualDigest) throw new GateSelectionError('IDENTITY', 'assignment must bind the actual regenerated catalog');
+  original.assertDescriptorRefs();
+  const byId = new Map(catalog.cases.map((row, ordinal) => [row.id, { descriptor: row, row: original.cases[ordinal] }]));
+  const rows = selection.selectedIds.map(id => {
+    const selected = byId.get(id);
+    if (!selected || !original.owns(selected.row) || selected.row.name !== selected.descriptor.name || sha256(Function.prototype.toString.call(selected.row.callback)) !== selected.descriptor.callback.sha256) throw Object.assign(new Error('Gate catalog: original row/callback join changed'), { code: 'ERR_GATE_CATALOG', reason: 'INSTANCE_ROW' });
+    return selected.row;
+  });
+  return Object.freeze({ ...selection, rows: Object.freeze(rows), qualification: false });
+}
