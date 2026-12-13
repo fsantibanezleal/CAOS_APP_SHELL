@@ -83,7 +83,7 @@ export function makePlant(cleanDir, plantDir, plant) {
   }
   if (plant === 'showcase-hidden-es') {
     writeFileSync(join(plantDir, 'assets', 'app.css'), readFileSync(join(plantDir, 'assets', 'app.css'), 'utf8') +
-      '\nhtml[lang="es"] [data-caos-callout="power"] { width: 320px !important; }\n');
+      '\nhtml[lang="es"] [data-caos-callout] { display:none!important; }\n');
   }
   if (plant === 'showcase-state-colour-only') {
     writeFileSync(join(plantDir, 'assets', 'app.css'), readFileSync(join(plantDir, 'assets', 'app.css'), 'utf8') +
