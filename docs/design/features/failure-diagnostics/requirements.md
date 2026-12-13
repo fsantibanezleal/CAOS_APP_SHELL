@@ -1,0 +1,13 @@
+# Requirements: failure-diagnostics
+
+Status: live
+
+These five requirements improve observation only. They do not accept the failed browser phase or establish its cause. SHG-113 through SHG-117 are provisionally reserved by the integrator for this isolated unit; remote collision review precedes promotion.
+
+| ID | Requirement | Gate |
+|---|---|---|
+| SHG-113 | WHEN a browser test fails while the root summary remains held, THE configured browser reporter SHALL emit the original top-level error and stack before root completion without changing its failed verdict, using a bounded default-isolated worker-visible control whose setup/expiry/capture failures remain distinct from reporter failure. | `test/failureDiagnostics.test.ts::configured browser reporter exposes the actual failure before the held root completes`; `test/failureDiagnostics.test.ts::the actual spec negative control defers detail while the root is held` |
+| SHG-114 | WHEN native fixture cleanup fails, THE diagnostic helper SHALL observe the same thrown object and preserve ordered readable name, message, stack, cause and non-enumerable aggregate children before rethrow. | `test/failureDiagnostics.test.ts::ordered non-enumerable cleanup children and cause survive with original throw identity` |
+| SHG-115 | IF an error graph contains proxies, accessors, cycles, primitive throws or excessive depth, nodes, indexes or text, THEN THE diagnostic helper SHALL avoid user getter, iterator, coercion and toJSON execution and explicitly represent unavailable or incomplete detail within depth8, nodes64, indexes64, text4096 UTF-16 units and a65536-byte serialized record including newline, with each exact boundary independently tested. | `test/failureDiagnostics.test.ts::hostile getters proxies coercion and formatting stay uncalled`; `test/failureDiagnostics.test.ts::cycles depth nodes text and UTF8 bytes have explicit finite limits`; `test/failureDiagnostics.test.ts::primitive throws retain type without custom coercion` |
+| SHG-116 | IF serialization or a diagnostic writer fails, THEN THE helper SHALL retain that administrative failure separately and rethrow the identical original value without turning failure into success or adding waits. | `test/failureDiagnostics.test.ts::writer failure has a separate bounded record and cannot replace the primary`; `test/failureDiagnostics.test.ts::both failed sinks retain outcomes and the primary identity` |
+| SHG-117 | WHEN final browser counts are absent, duplicated, changed or captured incompletely, THE unchanged complete-count acceptance SHALL reject the result even when partial progress looks valid. | `test/failureDiagnostics.test.ts::exact frozen count acceptance rejects missing duplicate changed and incomplete evidence` |

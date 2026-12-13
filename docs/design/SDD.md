@@ -19,6 +19,7 @@ the verification.
 | Architecture modal | SHA | [`features/architecture-modal/requirements.md`](features/architecture-modal/requirements.md) |
 | The gate | SHG | [`features/gate/requirements.md`](features/gate/requirements.md) |
 | Browser transport | SHG | [`features/browser-transport/requirements.md`](features/browser-transport/requirements.md) |
+| Failure diagnostics | SHG | [`features/failure-diagnostics/requirements.md`](features/failure-diagnostics/requirements.md) |
 | Release and versions | SHR | [`features/release/requirements.md`](features/release/requirements.md) |
 
 ## Problem and non-goals

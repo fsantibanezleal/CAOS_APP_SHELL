@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { rethrowObservedFailure } from './failure-diagnostics';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -174,7 +175,10 @@ after(async () => {
   try { await within(fixture.browser.close(), 'Owned browser close'); } catch (error) { cleanup.push(error); }
   fixture.server.closeAllConnections();
   try { await within(new Promise<void>(done => fixture!.server.close(() => done())), 'Owned server close'); } catch (error) { cleanup.push(error); }
-  if (cleanup.length) throw new AggregateError(cleanup, 'Owned browser transport fixture cleanup failed');
+  if (cleanup.length) {
+    const failure = new AggregateError(cleanup, 'Owned browser transport fixture cleanup failed');
+    rethrowObservedFailure(failure);
+  }
 });
 
 async function runCase(kind: Kind): Promise<void> {
