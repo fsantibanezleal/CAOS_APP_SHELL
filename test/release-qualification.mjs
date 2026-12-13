@@ -189,3 +189,49 @@ export function createGateExecutionPorts() {
     assertBound() { if (state !== 'bound') return fail('all execution ports must be atomically bound before registration'); },
   });
 }
+
+/** Validate the closed reference wire only. Provider authority is separate. */
+export function validateGateReferenceEnvelope(raw, expected) {
+  const value = parseCanonicalJSON(raw, { bytes: 32768, depth: 12, tokens: 8192 });
+  strictRecord(expected, ['repository','tree_sha1','content_sha256','lock_sha256','catalog_sha256','order_sha256','case_count'], 'independently regenerated source/catalog joins');
+  const same = (actual, wanted, label) => { if (actual !== wanted) refuse('IDENTITY', 'reference mismatch: ' + label); };
+  const record = (data, fields, label) => strictRecord(data, fields.split(' '), label);
+  const hash = (data, label) => hex(data, 64, label);
+  const sha1 = (data, label) => hex(data, 40, label);
+  const version = (data, cap, label) => { if (typeof data !== 'string' || data.length < 1 || data.length > cap || !/^[A-Za-z0-9.+_-]+$/.test(data)) refuse('STRING', 'unsupported ' + label); };
+  const count = (data, low, high, label) => { if (Object.is(data, -0)) refuse('INTEGER', 'negative zero ' + label); return integer(data, low, high, label); };
+  record(value, 'schema source catalog profile profile_sha256 costs_ms costs_sha256 intent intent_sha256', 'reference envelope');
+  same(value.schema, 'caos-g15-reference-envelope/v1', 'envelope schema');
+  record(value.source, 'repository tree_sha1 content_sha256 lock_sha256', 'source');
+  same(value.source.repository, 'fsantibanezleal/CAOS_APP_SHELL', 'repository');
+  sha1(value.source.tree_sha1, 'source tree'); hash(value.source.content_sha256, 'source content'); hash(value.source.lock_sha256, 'source lock');
+  for (const key of ['repository','tree_sha1','content_sha256','lock_sha256']) same(value.source[key], expected[key], key);
+  record(value.catalog, 'sha256 order_sha256 case_count', 'catalog join');
+  hash(value.catalog.sha256, 'catalog'); hash(value.catalog.order_sha256, 'catalog order');count(value.catalog.case_count, 1, 512, 'case count');
+  same(value.catalog.sha256, expected.catalog_sha256, 'catalog');same(value.catalog.order_sha256, expected.order_sha256, 'catalog order');same(value.catalog.case_count, expected.case_count, 'catalog count');
+  record(value.profile, 'schema execution_profile execution_profile_sha256 receipt_set_sha256 parent_stream_sha256 case_count', 'completed reference profile');
+  const p=value.profile, e=p.execution_profile;
+  same(p.schema, 'caos-g15-reference-profile/v1', 'reference schema');
+  for (const key of ['execution_profile_sha256','receipt_set_sha256','parent_stream_sha256'])hash(p[key],key);same(p.case_count,value.catalog.case_count,'completed profile count');
+  record(e, 'schema source_commit_sha1 source_tree_sha1 source_content_sha256 catalog_sha256 lock_sha256 dependencies_sha256 build_sha256 reader runtime browser scheduler producer', 'pre-execution profile');
+  same(e.schema,'caos-g15-execution-profile/v1','execution schema');sha1(e.source_commit_sha1,'actual reference commit');sha1(e.source_tree_sha1,'reference tree');
+  for (const key of ['source_content_sha256','catalog_sha256','lock_sha256','dependencies_sha256','build_sha256'])hash(e[key],key);
+  same(e.source_tree_sha1,value.source.tree_sha1,'reference tree');same(e.source_content_sha256,value.source.content_sha256,'reference source');same(e.catalog_sha256,value.catalog.sha256,'reference catalog');same(e.lock_sha256,value.source.lock_sha256,'reference lock');
+  record(e.reader,'package version module_sha256','reader');same(e.reader.package,'typescript','reader package');version(e.reader.version,32,'reader version');hash(e.reader.module_sha256,'reader module');
+  record(e.runtime,'node platform release arch hardware_sha256','runtime');version(e.runtime.node,32,'Node');version(e.runtime.release,64,'OS release');same(e.runtime.arch,'x64','reference architecture');if(!['win32','linux'].includes(e.runtime.platform))refuse('PLATFORM','unsupported reference platform');hash(e.runtime.hardware_sha256,'hardware profile');
+  record(e.browser,'playwright engine version revision executable_sha256','browser');same(e.browser.engine,'chromium','reference engine');for(const key of ['playwright','version','revision'])version(e.browser[key],32,'browser '+key);hash(e.browser.executable_sha256,'browser executable');
+  record(e.scheduler,'environment_key cap group_defaults owner_contract_sha256 work_root_role serialization','scheduler');same(e.scheduler.environment_key,'CAOS_GATE_TEST_CONCURRENCY','scheduler key');count(e.scheduler.cap,1,4,'reference cap');
+  if(canonicalJSON(e.scheduler.group_defaults)!=='[4,3]')refuse('SCHEDULER','original4/3 defaults required');hash(e.scheduler.owner_contract_sha256,'owner helper');same(e.scheduler.work_root_role,'external-owned-scratch','work root');same(e.scheduler.serialization,'parent-before-cases','parent serialization');
+  record(e.producer,'source_sha256 session_uuid','producer');hash(e.producer.source_sha256,'producer source');if(typeof e.producer.session_uuid!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(e.producer.session_uuid))refuse('SESSION','canonical UUIDv4 required');
+  same(sha256(canonicalJSON(e)),p.execution_profile_sha256,'execution profile payload');hash(value.profile_sha256,'completed profile hash');same(sha256(canonicalJSON(p)),value.profile_sha256,'completed profile payload');
+  if(!Array.isArray(value.costs_ms)||value.costs_ms.length!==value.catalog.case_count)refuse('COSTS','complete ordered costs required');for(const cost of value.costs_ms)count(cost,1,Number.MAX_SAFE_INTEGER,'reference cost milliseconds');
+  const costs={schema:'caos-g15-reference-costs/v1',source_content_sha256:value.source.content_sha256,catalog_sha256:value.catalog.sha256,order_sha256:value.catalog.order_sha256,profile_sha256:value.profile_sha256,session_uuid:e.producer.session_uuid,costs_ms:value.costs_ms};
+  hash(value.costs_sha256,'cost hash');same(sha256(canonicalJSON(costs)),value.costs_sha256,'cost payload');
+  const i=value.intent;record(i,'schema source_content_sha256 catalog_sha256 costs_sha256 target_ref target browser_constraints cap execution_budget_ms overhead_budget_ms whole_job_budget_ms','target intent');
+  same(i.schema,'caos-g15-target-intent/v1','intent schema');same(i.source_content_sha256,value.source.content_sha256,'intent source');same(i.catalog_sha256,value.catalog.sha256,'intent catalog');same(i.costs_sha256,value.costs_sha256,'intent costs');same(i.target_ref,'refs/heads/main','target ref');
+  record(i.target,'runner_label platform arch node_major','target');same(i.target.runner_label,'ubuntu-24.04','target runner');same(i.target.platform,'linux','target platform');same(i.target.arch,'x64','target architecture');same(i.target.node_major,22,'target Node major');
+  record(i.browser_constraints,'source_pin_sha256 playwright engine revision','browser constraints');hash(i.browser_constraints.source_pin_sha256,'target browser source pin');same(i.browser_constraints.engine,'chromium','target engine');version(i.browser_constraints.playwright,32,'target Playwright');version(i.browser_constraints.revision,32,'target revision');count(i.cap,1,4,'target cap');
+  same(i.execution_budget_ms,1500000,'execution budget');same(i.overhead_budget_ms,300000,'overhead budget');same(i.whole_job_budget_ms,1800000,'whole budget');
+  hash(value.intent_sha256,'intent hash');same(sha256(canonicalJSON(i)),value.intent_sha256,'intent payload');
+  return Object.freeze({ envelope:value,sha256:sha256(raw),reference_profile_sha256:value.profile_sha256,reference_costs_sha256:value.costs_sha256,target_intent_sha256:value.intent_sha256,qualification:false });
+}
