@@ -17,6 +17,8 @@
 - G21 requires at least three visible anchored callouts in every story size, theme and language. Separate Spanish fixtures now exercise genuine card overlap and unavailable callout layers without substituting one failure for the other (issue #273, SHG-100).
 - Package license metadata now agrees with the existing Apache-2.0 LICENSE; the authoritative license bytes are unchanged.
 
+- Native transport test compilation declares exact @types/node 24.19.5 with locked undici-types 7.24.6 instead of relying on absent ambient Node API declarations. Both are development-only type packages; runtime, public peers, assertions and browser prerequisites are unchanged. The earlier strict native check failure and all pending successor gates remain explicit (issue #268).
+
 ### Adoption
 
 - Pin 0.26.5 exactly and rerun the complete installed-package gate. Products using `contain` with `immersiveRoutes` receive the tablet containment correction without a local CSS override.

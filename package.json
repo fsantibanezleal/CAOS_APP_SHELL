@@ -69,6 +69,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "esbuild": "0.28.1",
@@ -80,8 +81,8 @@
     "tsup": "^8.3.5",
     "tsx": "^4.23.0",
     "typescript": "^5.7.3",
-    "zustand": "^5.0.2",
-    "uplot": "1.6.32"
+    "uplot": "1.6.32",
+    "zustand": "^5.0.2"
   },
   "overrides": {
     "esbuild": "0.28.1"

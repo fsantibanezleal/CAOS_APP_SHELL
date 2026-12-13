@@ -176,6 +176,7 @@ Development dependencies (pinned or ranged as `package.json` states):
 | Package | Version | Used for |
 |---|---|---|
 | `@playwright/test` | 1.66.0 (exact) | the browser suites in `e2e/` and the gate self-test |
+| `@types/node` | 24.19.5 (exact), with locked `undici-types` 7.24.6 | declared Node API types for native test compilation; no runtime or public peer dependency |
 | `esbuild` | 0.28.1 (exact, also an `overrides` entry) | the bundler under `tsup` and the fixture build |
 | `lucide-react` | 1.43.0 (exact) | the installed Lucide for the bundle test (`test/lucideCompatibility.test.ts`) |
 | `uplot` | 1.6.32 (exact) | the installed uPlot for the chart tests |
@@ -505,3 +506,5 @@ SHR-008 retains chronological newest256 evidence using fixed circular slots and 
 SHG-110 to SHG-112 bind three original-request native browser controls: complete no-store EOF, valid-JSON declared-length truncation and explicit abort. The development toolchain pins Playwright 1.66.0 with its official Chromium manifest; package license metadata matches the unchanged Apache-2.0 LICENSE. These controls address the separately evidenced transport issue 268 and do not establish the cause of navigation issue 255.
 
 SHG-100 requires three visible anchored callouts in every G21 story matrix context. The Spanish overlap fixture now measures genuine overlap; the separate hidden-Spanish plant retains the inconsistent-width failure. All original controls and deadlines remain. The combined source, full G15, packed-template and exact published-package adoption gates are pending new retained results; historical branch results are not combined-candidate acceptance.
+
+The native transport test uses an explicit Node24 declaration provider rather than incidental ambient types. The selected @types/node 24.19.5 requires TypeScript 5.6 or newer; the locked compiler is 5.9.3. Its MIT-licensed undici-types dependency is locked at 7.24.6 within the official declared range. These are development-only declarations, not executable Node upgrades or an assertion that declaration and Node patch numbers identify the same release. The actually used HTTP/assert/crypto/test/Buffer/process/module APIs are documented for the selected local Node 24.14.1. Full strict-source, native type, build, unit and browser qualification remains required on the successor; the prior missing-declaration failure is retained.
