@@ -4,7 +4,8 @@ Fails when a workflow:
   - triggers on pull_request, on a schedule, or on a push to a branch other than
     develop/main/master;
   - has no top-level concurrency group;
-  - has a job without timeout-minutes;
+  - has an actual job without a literal integer timeout-minutes from 1 to 30;
+  - calls a reusable workflow whose actual job timeouts this guard cannot inspect;
   - installs the training stack (precompute lane, pipeline requirements, torch & co.);
   - runs a training, pipeline, bake or benchmark entry point;
   - runs a test suite in a product repo (data-pipeline/ or requirements-precompute.txt):
@@ -48,30 +49,51 @@ def check_workflow(path: Path, product: bool) -> list[str]:
     if not re.search(r"^concurrency\s*:", text, re.MULTILINE):
         errs.append(f"{name}: no top-level concurrency group (ADR-0074 rule 5)")
 
-    in_jobs, job, has_timeout, reusable = False, None, False, False
-    jobs: list[tuple[str, bool, bool]] = []
+    in_jobs, job, timeout, timeout_count, reusable = False, None, None, 0, False
+    jobs: list[tuple[str, str | None, int, bool]] = []
+    jobs_headers = 0
+    seen_jobs: set[str] = set()
     for line in text.splitlines():
         if re.match(r"^jobs\s*:", line):
+            jobs_headers += 1
+            if jobs_headers != 1 or re.fullmatch(r"jobs\s*:\s*(?:#.*)?", line) is None:
+                errs.append(f"{name}: cannot verify timeout-minutes in an unsupported or repeated jobs mapping")
             in_jobs = True
             continue
         if in_jobs and re.match(r"^\S", line):
             in_jobs = False
         if not in_jobs:
             continue
-        m = re.match(r"^  ([A-Za-z0-9_-]+)\s*:\s*$", line)
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        m = re.match(r"^  ([A-Za-z0-9_-]+)\s*:\s*(?:#.*)?$", line)
         if m:
             if job:
-                jobs.append((job, has_timeout, reusable))
-            job, has_timeout, reusable = m.group(1), False, False
-        elif re.match(r"^    timeout-minutes\s*:", line):
-            has_timeout = True
+                jobs.append((job, timeout, timeout_count, reusable))
+            job, timeout, timeout_count, reusable = m.group(1), None, 0, False
+            if job in seen_jobs:
+                errs.append(f"{name}: duplicate job '{job}' prevents unambiguous timeout-minutes verification")
+            seen_jobs.add(job)
+        elif re.match(r"^  \S", line):
+            errs.append(f"{name}: cannot verify timeout-minutes; job mappings must use unquoted block keys")
+        elif m := re.match(r"^    timeout-minutes\s*:\s*(.*)$", line):
+            timeout_count += 1
+            timeout = m.group(1).strip()
         elif re.match(r"^    uses\s*:", line):
             reusable = True
     if job:
-        jobs.append((job, has_timeout, reusable))
-    for j, t, r in jobs:
-        if not t and not r:
+        jobs.append((job, timeout, timeout_count, reusable))
+    if not jobs:
+        errs.append(f"{name}: no supported jobs found for timeout-minutes verification")
+    for j, value, count, r in jobs:
+        if r:
+            # A caller's timeout cannot bound jobs in another workflow. This
+            # stdlib guard does not resolve callees, so it cannot admit one.
+            errs.append(f"{name}: job '{j}' reusable workflow has unverified actual timeout-minutes")
+        elif count == 0:
             errs.append(f"{name}: job '{j}' has no timeout-minutes (ADR-0074 rule 5)")
+        elif count > 1 or (count == 1 and re.fullmatch(r"(?:[1-9]|[12][0-9]|30)(?:\s+#.*)?", value or "") is None):
+            errs.append(f"{name}: job '{j}' timeout-minutes must be one literal integer from 1 to 30 (ADR-0074 rule 5)")
 
     for i, line in enumerate(text.splitlines(), 1):
         s = line.strip()
