@@ -13,3 +13,7 @@
 ## Closure refinement gate
 
 The three independent source counterexamples are addressed in an isolated successor with the same nine outer names/order. Next: verify its exact source/protected bytes, independently re-review failure-path released/health/exit/capture classification, first-write refusal and post-predicate timing, then run the separately released strict type and meaningful reporter RED/GREEN gates. Original source-only checkpoints, whitespace failure, deferred archive closure and failed browser evidence remain distinct.
+
+## Startup-window amendment from actual qualification
+
+Actual same-options Node/tsx fixture startup took an owned10.378s and the worker reported setup-clock expiry before held acknowledgement. Both earlier control failures remain infrastructure failures, not semantic RED. The shared test-only setup budget is30s; it is a bounded allowance, not a startup-performance claim. Parent and worker use the same constant. The early-detail observation remains5s; ObservationStage now enforces deadline<=transition-now+5s rather than using the later setup deadline. New literal controls enforce earliest/latest setup, exact5s observation and1ns excess refusal. Existing held/observing/released hashes, natural capture/native exit, five-second closure and two-second termination observation remain. All nine outer names/order and seven later test bodies are unchanged; package browser options/native source/fixed584count block are unchanged. No RED/GREEN/runtime/release pass follows from source authoring.

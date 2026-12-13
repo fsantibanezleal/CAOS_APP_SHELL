@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { connectChannel, ObservationStage, parseDeadline, readRecord, writeRecord } from './failure-diagnostic-channel.mjs';
+import { connectChannel, ObservationStage, parseDeadline, readRecord, writeRecord, SETUP_BUDGET_NS } from './failure-diagnostic-channel.mjs';
 
 test('synthetic first failure', () => {
   const failure = new Error('TRIAGE_PRIMARY');
@@ -12,7 +12,7 @@ test('synthetic held root', async () => {
   const { channel, setup } = connectChannel(process.env, fileURLToPath(new URL('../..', import.meta.url)));
   const stage = new ObservationStage(parseDeadline(setup.record.deadline));
   const connectedAt = process.hrtime.bigint();
-  if (connectedAt < stage.deadline - 5_000_000_000n || connectedAt >= stage.deadline) throw new Error('Fixture setup clock is inconsistent or expired');
+  if (connectedAt < stage.deadline - SETUP_BUDGET_NS || connectedAt >= stage.deadline) throw new Error('Fixture setup clock is inconsistent or expired');
   await new Promise((resolve, reject) => {
     let poll, expiry, heldHash = '', observeHash = '', done = false;
     const seen = new Set();

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { FAILURE_DIAGNOSTIC_LIMITS, observeFailure, rethrowObservedFailure, serializeFailureObservation } from '../e2e/failure-diagnostics';
 import { evaluateBrowserCountControl } from './fixtures/failure-count-capsule.mjs';
-import { createChannel, ObservationStage, readRecord, writeRecord, type Channel } from './fixtures/failure-diagnostic-channel.mjs';
+import { createChannel, ObservationStage, readRecord, writeRecord, SETUP_BUDGET_NS, type Channel } from './fixtures/failure-diagnostic-channel.mjs';
 
 const now = () => process.hrtime.bigint();
 const msRemaining = (deadline: bigint, clock = now) => Math.max(0, Number((deadline - clock()) / 1_000_000n));
@@ -110,7 +110,7 @@ async function reporterProbe(expectEarly: boolean, forceSpec = false): Promise<s
   assert.equal(tokens[0], 'node'); assert.equal(tokens.at(-1), 'e2e/**/*.test.ts');
   let options = tokens.slice(1, -1);
   if (forceSpec) options = [...options.filter(token => !token.startsWith('--test-reporter=')), '--test-reporter=spec'];
-  const setupDeadline = now() + 5_000_000_000n;
+  const setupDeadline = now() + SETUP_BUDGET_NS;
   const channel: Channel = createChannel(process.env.CAOS_TEMP_ROOT, source, setupDeadline);
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (key.toUpperCase() === 'NODE_TEST_CONTEXT') delete env[key];
@@ -266,6 +266,17 @@ test('the actual spec negative control defers detail while the root is held', as
   assert.throws(() => new ObservationStage(10_000_000_000n).begin(10_000_000_000n, 14_999_000_000n));
   assert.throws(() => new ObservationStage(10_000_000_000n).begin(9_999_000_000n, 15_000_000_001n));
   assert.throws(() => new ObservationStage(10_000_000_000n).begin(9_999_000_000n, 9_999_000_000n));
+  assert.equal(SETUP_BUDGET_NS, 30_000_000_000n, 'shared bounded startup allowance');
+  const firstSetupInstant = 10_000_000_000n, setupEnd = 40_000_000_000n;
+  const earliest = new ObservationStage(setupEnd);
+  earliest.begin(firstSetupInstant, firstSetupInstant + 5_000_000_000n);
+  assert.equal(earliest.deadline, 15_000_000_000n);
+  assert.throws(() => new ObservationStage(setupEnd).begin(firstSetupInstant - 1n, 15_000_000_000n));
+  assert.throws(() => new ObservationStage(setupEnd).begin(firstSetupInstant, 15_000_000_001n));
+  assert.throws(() => new ObservationStage(setupEnd).begin(setupEnd, setupEnd + 5_000_000_000n));
+  const latest = new ObservationStage(setupEnd);
+  latest.begin(39_999_000_000n, 44_999_000_000n);
+  assert.equal(latest.deadline, 44_999_000_000n);
   t.diagnostic(await reporterProbe(false, true));
 });
 

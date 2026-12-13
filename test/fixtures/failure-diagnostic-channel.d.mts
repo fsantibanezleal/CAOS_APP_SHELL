@@ -1,3 +1,4 @@
+export const SETUP_BUDGET_NS: bigint;
 export interface Channel { readonly root: string; readonly id: string; readonly setupHash: string }
 export interface ControlRecord { readonly record: Readonly<Record<string, string>>; readonly hash: string }
 export function parseDeadline(value: string): bigint;

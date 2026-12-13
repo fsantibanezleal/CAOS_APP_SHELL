@@ -6,6 +6,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 const SCHEMA = 'caos-reporter-control/1';
 const CAP = 4096;
 const FIVE_SECONDS = 5_000_000_000n;
+export const SETUP_BUDGET_NS = 30_000_000_000n;
 const FIELDS = Object.freeze({
   setup: ['deadline'], held: ['setupHash'], observe: ['setupHash', 'heldHash', 'deadline'],
   observing: ['setupHash', 'observeHash'], 'barrier-start': ['setupHash', 'observeHash'],
@@ -58,7 +59,7 @@ export class ObservationStage {
   get deadline() { return this.#deadline; }
   get started() { return this.#started; }
   begin(now, deadline) {
-    if (typeof now !== 'bigint' || typeof deadline !== 'bigint' || this.#started || now < this.#setupDeadline - FIVE_SECONDS || now >= this.#setupDeadline || deadline <= now || deadline > this.#setupDeadline + FIVE_SECONDS) throw new Error('Late, duplicate or extending observation transition');
+    if (typeof now !== 'bigint' || typeof deadline !== 'bigint' || this.#started || now < this.#setupDeadline - SETUP_BUDGET_NS || now >= this.#setupDeadline || deadline <= now || deadline > now + FIVE_SECONDS) throw new Error('Late, duplicate or extending observation transition');
     this.#started = true; this.#deadline = deadline;
   }
 }
