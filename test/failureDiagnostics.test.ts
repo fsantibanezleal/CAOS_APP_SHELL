@@ -315,7 +315,7 @@ test('hostile getters proxies coercion and formatting stay uncalled', () => {
     assert.equal(lazy.nodes[0].fields.stack.status, 'unreadable');
   } finally {
     if (previousFormatter) Object.defineProperty(Error, 'prepareStackTrace', previousFormatter);
-    else delete Error.prepareStackTrace;
+    else delete (Error as { prepareStackTrace?: typeof Error.prepareStackTrace }).prepareStackTrace;
   }
   // Array indexes, not a user iterator, are the only aggregate traversal surface.
   const array = [{ name: 'child', message: 'm', stack: 's' }];
