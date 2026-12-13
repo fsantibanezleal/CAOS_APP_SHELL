@@ -79,6 +79,10 @@ export function makePlant(cleanDir, plantDir, plant) {
   }
   if (plant === 'showcase-overlap-es') {
     writeFileSync(join(plantDir, 'assets', 'app.css'), readFileSync(join(plantDir, 'assets', 'app.css'), 'utf8') +
+      '\nhtml[lang="es"] [data-caos-callout="power"], html[lang="es"] [data-caos-callout="recovery"] { left: 50% !important; top: 8px !important; transform: translateX(-50%) !important; }\n');
+  }
+  if (plant === 'showcase-hidden-es') {
+    writeFileSync(join(plantDir, 'assets', 'app.css'), readFileSync(join(plantDir, 'assets', 'app.css'), 'utf8') +
       '\nhtml[lang="es"] [data-caos-callout="power"] { width: 320px !important; }\n');
   }
   if (plant === 'showcase-state-colour-only') {

@@ -311,6 +311,7 @@ const PLANTS = [
   // state as a word, not by its colour alone (known defect 58)
   { id: 'showcase-overlap-mobile', check: 'G21', re: /callouts \w+ and \w+ overlap/, mode: /^390x844 light en story$/, opts: { ...SHOWCASE, sizes: '390x844,1280x800' } },
   { id: 'showcase-overlap-es', check: 'G21', re: /callouts power and recovery overlap/, mode: /^1280x800 light es story$/, opts: { ...SHOWCASE, langs: 'en,es' } },
+  { id: 'showcase-hidden-es', check: 'G21', re: /stage has 0 visible anchored callouts; ADR-0082 requires at least 3/, mode: /^1280x800 light es story$/, opts: { ...SHOWCASE, langs: 'en,es' } },
   { id: 'showcase-state-colour-only', check: 'G21', re: /callout feed shows its state by colour alone/, opts: SHOWCASE },
   { id: 'showcase-unit-hidden', check: 'G21', re: /callout feed value or unit is not completely visible/, opts: SHOWCASE },
   { id: 'showcase-value-clipped', check: 'G21', re: /callout feed value or unit is clipped/, opts: SHOWCASE },

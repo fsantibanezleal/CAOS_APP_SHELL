@@ -13,6 +13,10 @@
 
 - Component-fixture failures preserve their original error and attempt cleanup once for every known owned page, including initialization and paired acquisition, with explicit incomplete states and bounded public-fixture lifecycle metadata (issue #272, SHR-008). Collector storage uses fixed circular slots with fresh events and unchanged chronological evidence; fixed classifiers are shared without changing URL/privacy semantics. Final metadata includes observation teardown and clock loss without inferring a page leak; invalid clocks cannot extend the administrative wait. Successful browser options, assertions and deadlines are unchanged; this does not establish the cause of an initial navigation stall.
 
+- The development browser toolchain pins Playwright 1.66.0 and adds native original-request controls for complete no-store streams, declared-length truncation of valid JSON and explicit cancellation (issue #268, SHG-110 to SHG-112). Server cache policy and navigation waits/deadlines are unchanged; the cause of issue #255 remains unestablished.
+- G21 requires at least three visible anchored callouts in every story size, theme and language. Separate Spanish fixtures now exercise genuine card overlap and unavailable callout layers without substituting one failure for the other (issue #273, SHG-100).
+- Package license metadata now agrees with the existing Apache-2.0 LICENSE; the authoritative license bytes are unchanged.
+
 ### Adoption
 
 - Pin 0.26.5 exactly and rerun the complete installed-package gate. Products using `contain` with `immersiveRoutes` receive the tablet containment correction without a local CSS override.

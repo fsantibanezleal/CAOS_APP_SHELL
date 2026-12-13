@@ -1,7 +1,7 @@
 # Software design document: `@fasl-work/caos-app-shell`
 
 This is the shell's first software design document (ADR-0075). It says what the shell is, what it promises
-to products, and which test or gate plant fails when a promise breaks. The requirements live in ten files, one per
+to products, and which test or gate plant fails when a promise breaks. The requirements live in eleven files, one per
 area, under [`features/`](features/); each row names an existing test or a gate plant, and the CI step
 `scripts/check_sdd.py` reads them. The behaviour itself is described in [`docs/01_structure.md`](../01_structure.md)
 to [`docs/09_versions.md`](../09_versions.md); this document does not repeat those pages, it fixes the contracts and
@@ -18,6 +18,7 @@ the verification.
 | Theme and language | SHT | [`features/theme-and-language/requirements.md`](features/theme-and-language/requirements.md) |
 | Architecture modal | SHA | [`features/architecture-modal/requirements.md`](features/architecture-modal/requirements.md) |
 | The gate | SHG | [`features/gate/requirements.md`](features/gate/requirements.md) |
+| Browser transport | SHG | [`features/browser-transport/requirements.md`](features/browser-transport/requirements.md) |
 | Release and versions | SHR | [`features/release/requirements.md`](features/release/requirements.md) |
 
 ## Problem and non-goals
@@ -174,7 +175,7 @@ Development dependencies (pinned or ranged as `package.json` states):
 
 | Package | Version | Used for |
 |---|---|---|
-| `@playwright/test` | 1.63.0 (exact) | the browser suites in `e2e/` and the gate self-test |
+| `@playwright/test` | 1.66.0 (exact) | the browser suites in `e2e/` and the gate self-test |
 | `esbuild` | 0.28.1 (exact, also an `overrides` entry) | the bundler under `tsup` and the fixture build |
 | `lucide-react` | 1.43.0 (exact) | the installed Lucide for the bundle test (`test/lucideCompatibility.test.ts`) |
 | `uplot` | 1.6.32 (exact) | the installed uPlot for the chart tests |
@@ -498,3 +499,9 @@ Successful constructor/options, operation deadlines, assertions, matrices and cl
 SHR-008 final metadata follows idempotent observation disposal and final local-state/clock reads. Observer cleanup loss, incomplete page-closure evidence and clock loss remain distinct; none is a proved page leak. Clock saturation/failure is explicit and requested administrative wait remains finite within [0,2000] ms. Success retains its result and failure-only output without an observer-disposal-completeness claim. The named unit groups cover faulted clocks, teardown ordering and diagnostic-sink loss; full browser/consumer qualification remains required.
 
 SHR-008 retains chronological newest256 evidence using fixed circular slots and fresh event objects, with exact dropped counts and separate bounded snapshots. Frozen primitive classification tables/nonglobal regex preserve WHATWG URL and exact privacy/category semantics. The multiple-wrap FIFO unit and actual corrected-baseline/reference equivalence are separate from the still-required fresh-source performance qualification; no latency cure is inferred from this candidate.
+
+### Coherent 0.26.005 integration: transport and all-context callouts
+
+SHG-110 to SHG-112 bind three original-request native browser controls: complete no-store EOF, valid-JSON declared-length truncation and explicit abort. The development toolchain pins Playwright 1.66.0 with its official Chromium manifest; package license metadata matches the unchanged Apache-2.0 LICENSE. These controls address the separately evidenced transport issue 268 and do not establish the cause of navigation issue 255.
+
+SHG-100 requires three visible anchored callouts in every G21 story matrix context. The Spanish overlap fixture now measures genuine overlap; the separate hidden-Spanish plant retains the inconsistent-width failure. All original controls and deadlines remain. The combined source, full G15, packed-template and exact published-package adoption gates are pending new retained results; historical branch results are not combined-candidate acceptance.
