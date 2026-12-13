@@ -23,3 +23,11 @@ The existing nine units additionally isolate exact legal/first-illegal depth8/9,
 D05 is a test-only capsule containing the exact unchanged count block extracted from the integrator's frozen source-phase runner. The authoring verifier binds capsule bytes to the actual block, not a rewritten parser. Literal positive/negative fixtures exercise this block later. No product code imports the capsule, no production count parser is introduced and no private path enters the product. The actual runner stays byte-exact.
 
 Unselected work: Focus/tier lifetime, chart/CSS/history/navigation semantics, shared release/publication, consumer adoption and deployment. No current failing operation or native cleanup label has been established from the truncated capture.
+
+## Closure and first-write refinement
+
+The parent observes a matching released acknowledgement inside the original observation deadline on the failure path as well as the success path. After owned closure it checks worker health, the actual exit1 without signal, both natural stream ends, complete final primary/stack detail and empty stderr. A missing-detail error stands alone only after all prerequisites pass; a protocol, expiry, capture or cleanup error is retained with that primary in an AggregateError. This classifies the reporter defect separately from an expired worker and does not promise real-time scheduling.
+
+Physical source and base validation precede directory creation. A base equal to or below source refuses before the first write; a valid ancestor base may create a distinct external sibling channel. The postcreation containment check remains. Synthetic first-write controls themselves obtain their outer directory through the same real-source validation, then use only never-spawned owned temporary data.
+
+Every parent poll checks its monotonic clock both before and after its synchronous predicate. Late true and false returns, including equality with the deadline, refuse; the existing absolute setup/observation deadlines and5/5/5/5/2second stages remain. A private test-only clock parameter makes these return-time counterexamples deterministic; actual probes still use process.hrtime.bigint.

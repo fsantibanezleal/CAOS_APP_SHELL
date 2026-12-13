@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { FAILURE_DIAGNOSTIC_LIMITS, observeFailure, rethrowObservedFailure, serializeFailureObservation } from '../e2e/failure-diagnostics';
@@ -9,7 +11,7 @@ import { evaluateBrowserCountControl } from './fixtures/failure-count-capsule.mj
 import { createChannel, ObservationStage, readRecord, writeRecord, type Channel } from './fixtures/failure-diagnostic-channel.mjs';
 
 const now = () => process.hrtime.bigint();
-const msRemaining = (deadline: bigint) => Math.max(0, Number((deadline - now()) / 1_000_000n));
+const msRemaining = (deadline: bigint, clock = now) => Math.max(0, Number((deadline - clock()) / 1_000_000n));
 async function bounded<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -18,17 +20,72 @@ async function bounded<T>(promise: Promise<T>, ms: number, label: string): Promi
     })]);
   } finally { clearTimeout(timer); }
 }
-async function until(predicate: () => boolean, deadline: bigint, label: string): Promise<void> {
+async function until(predicate: () => boolean, deadline: bigint, label: string, clock = now): Promise<void> {
   let poll: ReturnType<typeof setInterval> | undefined;
   try {
     await bounded(new Promise<void>((resolve, reject) => {
-      const check = () => { try { if (now() >= deadline) throw new Error(label); if (predicate()) resolve(); } catch (error) { reject(error); } };
+      const check = () => {
+        try {
+          if (clock() >= deadline) throw new Error(label);
+          const ready = predicate();
+          if (clock() >= deadline) throw new Error(label);
+          if (ready) resolve();
+        } catch (error) { reject(error); }
+      };
       poll = setInterval(check, 5); check();
-    }), msRemaining(deadline), label);
+    }), msRemaining(deadline, clock), label);
   } finally { clearInterval(poll); }
 }
 type OwnedHandle = { on(event: string, listener: () => void): unknown; destroy?: () => unknown; unref?: () => unknown };
 type FinalState = { released: boolean; exited: boolean; closed: boolean; stdoutEOF: boolean; stderrEOF: boolean };
+type ReporterClosure = {
+  held: boolean; observing: boolean; released: boolean;
+  releaseHash: string; acknowledgedHash: string | undefined;
+  end: { code: number | null; signal: string | null } | undefined;
+  stdoutEOF: boolean; stderrEOF: boolean; primaryDetail: boolean; stackDetail: boolean; stderr: string;
+};
+function finishReporterProbe(failed: boolean, primary: unknown, cleanup: readonly unknown[], evidence: ReporterClosure, chronology: readonly string[]): void {
+  const failures = [...cleanup];
+  try {
+    assert.equal(evidence.held && evidence.observing && evidence.released, true, 'all actual worker acknowledgements completed');
+    assert.match(evidence.releaseHash, /^[0-9a-f]{64}$/);
+    assert.equal(evidence.acknowledgedHash, evidence.releaseHash, 'actual released acknowledgement binds this release');
+    assert.deepEqual(evidence.end, { code: 1, signal: null }, 'the original failed case remains failed');
+    assert.equal(evidence.stdoutEOF && evidence.stderrEOF, true, 'both captures reached natural EOF');
+    assert.equal(evidence.primaryDetail && evidence.stackDetail, true, 'final failure detail remains complete');
+    assert.equal(evidence.stderr, '');
+  } catch (error) { failures.push(error); }
+  if (failed && failures.length) throw new AggregateError([primary, ...failures], `Synthetic reporter control and owned cleanup failed: ${chronology.join(',')}`, { cause: primary });
+  if (failed) throw primary;
+  if (failures.length) throw new AggregateError(failures, 'Synthetic reporter owned cleanup failed');
+}
+
+function channelFirstWriteControls(): void {
+  const base = process.env.CAOS_TEMP_ROOT;
+  assert.ok(base && isAbsolute(base), 'explicit external temporary root required');
+  // Validate the real source boundary before creating even this synthetic fixture.
+  const scratch = createChannel(base, fileURLToPath(new URL('..', import.meta.url)), now() + 5_000_000_000n).root;
+  const source = join(scratch, 'source'), nested = join(source, 'nested'), external = join(scratch, 'external');
+  try {
+    mkdirSync(source); mkdirSync(nested); mkdirSync(external);
+    const sourceBefore = readdirSync(source), nestedBefore = readdirSync(nested), externalBefore = readdirSync(external);
+    assert.throws(() => createChannel(source, source, 10_000_000_000n), /outside source/);
+    assert.deepEqual(readdirSync(source), sourceBefore, 'equal source base refused before the first write');
+    assert.throws(() => createChannel(nested, source, 10_000_000_000n), /outside source/);
+    assert.deepEqual(readdirSync(nested), nestedBefore, 'descendant base refused before the first write');
+    assert.throws(() => createChannel(external, join(scratch, 'missing-source'), 10_000_000_000n));
+    assert.deepEqual(readdirSync(external), externalBefore, 'invalid source refused before the first write');
+    const sibling = createChannel(scratch, source, 10_000_000_000n);
+    assert.notEqual(relative(scratch, sibling.root), '');
+    assert.equal(relative(scratch, sibling.root).startsWith('..'), false);
+    assert.equal(readRecord(sibling, 'setup')!.hash, sibling.setupHash, 'valid ancestor base still permits a sibling channel');
+    assert.deepEqual(readdirSync(source), sourceBefore);
+  } finally {
+    // Only this newly created, never-spawned synthetic fixture tree is removed.
+    assert.equal(relative(base, scratch).startsWith('..'), false);
+    rmSync(scratch, { recursive: true });
+  }
+}
 function detachOwned(handles: readonly OwnedHandle[], listeners: readonly (() => void)[], cancellations: readonly (() => void)[], state: FinalState) {
   const failures: unknown[] = [];
   const attempt = (action: () => unknown) => { try { action(); } catch (error) { failures.push(error); } };
@@ -64,6 +121,8 @@ async function reporterProbe(expectEarly: boolean, forceSpec = false): Promise<s
   let output = '', errors = '', exited = false, closedObserved = false, stdoutEOF = false, stderrEOF = false;
   let outputBytes = 0, errorBytes = 0, captureFailure: unknown, releaseSent = false, released = false;
   let markerBeforeRelease = false, heldHash = '', observeHash = '', releaseHash = '';
+  let acknowledgedHash: string | undefined, observationDeadline: bigint | undefined;
+  let observedEnd: { code: number | null; signal: string | null } | undefined;
   const chronology: string[] = ['setup-created', 'runner-spawned'];
   const removers: (() => void)[] = [];
   const on = (target: NodeJS.EventEmitter, event: string, listener: (...args: any[]) => void) => {
@@ -71,7 +130,7 @@ async function reporterProbe(expectEarly: boolean, forceSpec = false): Promise<s
   };
   let closeResolve!: (end: { code: number | null; signal: string | null }) => void;
   const closed = new Promise<{ code: number | null; signal: string | null }>(resolve => { closeResolve = resolve; });
-  on(child, 'close', (code: number | null, signal: string | null) => { closedObserved = true; chronology.push('close'); closeResolve({ code, signal }); });
+  on(child, 'close', (code: number | null, signal: string | null) => { closedObserved = true; observedEnd = { code, signal }; chronology.push('close'); closeResolve(observedEnd); });
   on(child, 'exit', () => { exited = true; chronology.push('exit'); });
   on(child, 'error', (error: Error) => { captureFailure ??= error; });
   on(child.stdout!, 'end', () => { stdoutEOF = true; chronology.push('stdout-natural-end'); });
@@ -107,7 +166,7 @@ async function reporterProbe(expectEarly: boolean, forceSpec = false): Promise<s
   const cleanup: unknown[] = [];
   try {
     const held = await waitRecord('held', setupDeadline); heldHash = held.hash;
-    const observationDeadline = now() + 5_000_000_000n;
+    observationDeadline = now() + 5_000_000_000n;
     if (now() >= setupDeadline) throw new Error('Held acknowledgement arrived after setup deadline');
     observeHash = writeRecord(channel, 'observe', { setupHash: channel.setupHash, heldHash, deadline: observationDeadline.toString() });
     const observing = await waitRecord('observing', observationDeadline);
@@ -126,7 +185,8 @@ async function reporterProbe(expectEarly: boolean, forceSpec = false): Promise<s
     }
     sendRelease();
     const ack = await waitRecord('released', observationDeadline);
-    assert.equal(ack.record.releaseHash, releaseHash); released = true;
+    acknowledgedHash = ack.record.releaseHash;
+    assert.equal(acknowledgedHash, releaseHash); released = true;
     const end = await bounded(closed, 5000, 'Synthetic reporter child did not close');
     healthy();
     assert.deepEqual(end, { code: 1, signal: null }, 'the original failed case remains failed');
@@ -135,6 +195,15 @@ async function reporterProbe(expectEarly: boolean, forceSpec = false): Promise<s
     assert.equal(markerBeforeRelease, expectEarly, 'continuous pre-release marker latch');
     assert.equal(errors, '');
   } catch (error) { failed = true; primary = error; }
+  if (failed && !released) {
+    try {
+      sendRelease();
+      if (observationDeadline === undefined) throw new Error('No validated observation stage for release');
+      const ack = await waitRecord('released', observationDeadline);
+      acknowledgedHash = ack.record.releaseHash;
+      assert.equal(acknowledgedHash, releaseHash); released = true;
+    } catch (error) { cleanup.push(error); }
+  }
   if (!closedObserved) {
     try { sendRelease(); } catch (error) { cleanup.push(error); }
     try { await bounded(closed, 5000, 'Owned synthetic child failed to close after release'); }
@@ -144,13 +213,16 @@ async function reporterProbe(expectEarly: boolean, forceSpec = false): Promise<s
       try { await bounded(closed, 2000, 'Owned synthetic child termination remained unobserved'); } catch (last) { cleanup.push(last); }
     }
   }
+  try { healthy(); } catch (error) { cleanup.push(error); }
   const final = detachOwned([child.stdout!, child.stderr!, child], removers, [], { released, exited, closed: closedObserved, stdoutEOF, stderrEOF });
   cleanup.push(...final.failures);
   if (final.unknownClose || final.unknownCapture) cleanup.push(new Error('Owned close/capture remains unknown after final handle detachment'));
   // No channel deletion: incomplete or uncertain artifacts remain available to the integrator.
-  if (failed && cleanup.length) throw new AggregateError([primary, ...cleanup], `Synthetic reporter control and owned cleanup failed: ${chronology.join(',')}`, { cause: primary });
-  if (failed) throw primary;
-  if (cleanup.length) throw new AggregateError(cleanup, 'Synthetic reporter owned cleanup failed');
+  finishReporterProbe(failed, primary, cleanup, {
+    held: heldHash !== '', observing: observeHash !== '', released, releaseHash, acknowledgedHash,
+    end: observedEnd, stdoutEOF, stderrEOF, primaryDetail: output.includes('TRIAGE_PRIMARY'),
+    stackDetail: output.includes('TRIAGE_STACK'), stderr: errors,
+  }, chronology);
   return JSON.stringify({ chronology, ...final, failures: final.failures.length });
 }
 
@@ -162,10 +234,32 @@ function literalError(message: string, stack: string): Error {
 const decoded = (value: unknown) => JSON.parse(serializeFailureObservation(value).line);
 
 test('configured browser reporter exposes the actual failure before the held root completes', async t => {
+  const primary = new Error('Actual reporter withheld failure detail until root completion');
+  const valid: ReporterClosure = { held: true, observing: true, released: true, releaseHash: 'a'.repeat(64),
+    acknowledgedHash: 'a'.repeat(64), end: { code: 1, signal: null }, stdoutEOF: true, stderrEOF: true,
+    primaryDetail: true, stackDetail: true, stderr: '' };
+  assert.throws(() => finishReporterProbe(true, primary, [], valid, []), error => error === primary);
+  const expired = new Error('Actual fixture worker expired or failed its protocol');
+  assert.throws(() => finishReporterProbe(true, primary, [expired], valid, []), error =>
+    error instanceof AggregateError && error.errors[0] === primary && error.errors[1] === expired);
+  for (const change of [{ released: false }, { acknowledgedHash: undefined }, { acknowledgedHash: 'b'.repeat(64) },
+    { end: { code: 97, signal: null } }, { end: undefined }, { stdoutEOF: false }, { stderrEOF: false },
+    { primaryDetail: false }, { stackDetail: false }, { stderr: 'protocol failure' }]) {
+    assert.throws(() => finishReporterProbe(true, primary, [], { ...valid, ...change }, []), error =>
+      error instanceof AggregateError && error.errors[0] === primary && error.errors.length === 2);
+  }
   t.diagnostic(await reporterProbe(true));
 });
 
 test('the actual spec negative control defers detail while the root is held', async t => {
+  channelFirstWriteControls();
+  for (const ready of [false, true]) for (const finished of [20_000_000_000n, 20_001_000_000n]) {
+    let clock = 19_999_000_000n, calls = 0;
+    await assert.rejects(until(() => { calls++; clock = finished; return ready; }, 20_000_000_000n, 'predicate returned late', () => clock), /predicate returned late/);
+    assert.equal(calls, 1, 'the synchronous predicate actually ran before its late return was refused');
+  }
+  let clock = 19_999_000_000n;
+  await until(() => { clock = 19_999_500_000n; return true; }, 20_000_000_000n, 'unexpected early refusal', () => clock);
   const stage = new ObservationStage(10_000_000_000n);
   stage.begin(9_999_000_000n, 14_999_000_000n); assert.equal(stage.deadline, 14_999_000_000n);
   assert.throws(() => stage.begin(9_999_000_000n, 15_000_000_000n)); assert.equal(stage.deadline, 14_999_000_000n);

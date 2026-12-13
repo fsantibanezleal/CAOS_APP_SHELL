@@ -9,3 +9,7 @@
 6. Independent review7ef6a331 identified F1-F4 source blockers; original257 checkpoint stays immutable. Freeze repaired protocol/expiry/teardown/independent byte arithmetic before a new exact257 allowlist copy. Preserve original245 files, package/native/helper/count bytes and nine-unit inventory.
 7. In the isolated successor replace invalid worker IPC/internal env inheritance with bounded owned worker-visible records; add final handle detachment, unmasked boundaries, held Spec interval and restored serializer sentinel inside the same nine units. These are authored prospective controls, not executed results.
 8. Seal full259/delta/protected-byte manifests and honest PARTIAL report. Root independently reviews and separately releases strict typing including e2e/test/declarations, actual reporter RED/GREEN/unit/SDD/native/full gates. No source metadata result substitutes for these gates.
+
+## Closure refinement gate
+
+The three independent source counterexamples are addressed in an isolated successor with the same nine outer names/order. Next: verify its exact source/protected bytes, independently re-review failure-path released/health/exit/capture classification, first-write refusal and post-predicate timing, then run the separately released strict type and meaningful reporter RED/GREEN gates. Original source-only checkpoints, whitespace failure, deferred archive closure and failed browser evidence remain distinct.

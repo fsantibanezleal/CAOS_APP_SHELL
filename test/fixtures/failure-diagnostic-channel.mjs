@@ -98,7 +98,11 @@ export function readRecord(channel, kind) {
 }
 export function createChannel(base, source, deadline) {
   const parent = physicalDirectory(base);
-  const root = channelRoot(mkdtempSync(join(parent, 'caos-reporter-')), source);
+  const checkout = physicalDirectory(source);
+  if (inside(parent, checkout)) throw new Error('Channel base must be outside source');
+  if (typeof deadline !== 'bigint') throw new Error('Invalid monotonic deadline');
+  parseDeadline(deadline.toString());
+  const root = channelRoot(mkdtempSync(join(parent, 'caos-reporter-')), checkout);
   const channel = { root, id: randomUUID(), setupHash: '' };
   channel.setupHash = writeRecord(channel, 'setup', { deadline: deadline.toString() });
   return Object.freeze(channel);
