@@ -44,11 +44,11 @@ export function canonicalJSON(value) {
     }
     if (typeof data !== 'object' || ancestors.has(data) || utilTypes.isProxy(data)) refuse('VALUE', 'unsupported/cyclic/proxy metadata value');
     if (Reflect.ownKeys(data).some(key => typeof key !== 'string')) refuse('FIELDS', 'metadata cannot contain symbol fields');
-    const prototype = Object.getPrototypeOf(data);
-    if (!Array.isArray(data) && prototype !== Object.prototype && prototype !== null) refuse('PROTOTYPE', 'metadata requires plain data');
+    const prototype = Object.getPrototypeOf(data), array = Array.isArray(data);
+    if (array ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null) refuse('PROTOTYPE', 'metadata requires plain data records and arrays');
     ancestors.add(data);
     let text;
-    if (Array.isArray(data)) {
+    if (array) {
       const descriptors = Object.getOwnPropertyDescriptors(data);
       const length = descriptors.length.value;
       if (!Number.isSafeInteger(length) || length < 0 || length > LIMITS.tokens || Object.keys(descriptors).length !== length + 1) refuse('ARRAY', 'sparse/decorated metadata array');
@@ -127,6 +127,9 @@ export function readStableMetadata(path, expected, sourceRoots = []) {
 export const ASSIGNMENT_FIELDS = Object.freeze(['schema', 'source_content_sha256', 'catalog_sha256', 'lock_sha256', 'reference_envelope_sha256', 'reference_profile_sha256', 'reference_costs_sha256', 'target_intent_sha256', 'target_profile_sha256', 'layout_kind', 'shards']);
 export function validateGateAssignment(assignment, expectedJoins, caseIds, index) {
   strictRecord(assignment, ASSIGNMENT_FIELDS, 'assignment');
+  // Reject executable nested shapes before semantic iteration can invoke them.
+  const assignmentWire = canonicalJSON(assignment);
+  canonicalJSON(caseIds);
   if (assignment.schema !== 'caos-g15-assignment/v1' || !['reference-certified', 'target-provisional'].includes(assignment.layout_kind)) refuse('SCHEMA', 'unsupported assignment schema/model domain');
   const joinKeys = ASSIGNMENT_FIELDS.filter(key => key.endsWith('_sha256'));
   strictRecord(expectedJoins, joinKeys, 'actual expected source/profile joins');
@@ -157,7 +160,7 @@ export function validateGateAssignment(assignment, expectedJoins, caseIds, index
     }
   }
   if (seen.size !== caseIds.length) refuse('COVERAGE', 'assignment omits actual catalog cases');
-  return Object.freeze({ mode: 'shard', index, selectedIds: Object.freeze([...assignment.shards[index]]), assignment_sha256: sha256(canonicalJSON(assignment)), qualification: false });
+  return Object.freeze({ mode: 'shard', index, selectedIds: Object.freeze([...assignment.shards[index]]), assignment_sha256: sha256(assignmentWire), qualification: false });
 }
 
 /** One transactional map for the original named-import execution ports. */
