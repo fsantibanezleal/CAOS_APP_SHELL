@@ -500,3 +500,80 @@ test('adversarial: registration preserves callbacks options hooks and the comple
   assert.equal(actual.actuator_calls, 0); assert.equal(actual.invalid_mutation_port_calls, 0);
   assert.equal(hash(join(root, 'test/gate-selftest-cases.mjs')), before);
 });
+
+// The instance brand is independent of row/callback provenance. These controls
+// use the actual module; none invokes a leaf, hook or execution port.
+const factoryInstanceBrandSource = String.raw`
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const request = JSON.parse(process.argv[1]);
+const sourcePath = join(request.root, 'test/gate-selftest-cases.mjs');
+const sourceURL = pathToFileURL(sourcePath).href;
+const before = readFileSync(sourcePath);
+const digest = raw => createHash('sha256').update(raw).digest('hex');
+const { createGateSelftestDeclarations, inspectGateSelftestDeclarations } = await import(sourceURL);
+let actuatorCalls = 0;
+const ports = Object.fromEntries(['spawnSync', 'createServer', 'existsSync', 'readdirSync', 'readFileSync', 'statSync', 'writeFileSync', 'build', 'buildFixture', 'makePlant', 'runGate'].map(name => [name, () => { actuatorCalls++; throw Error('DENIED FACTORY ACTUATOR: ' + name); }]));
+const context = { root: '@actual-source-role', work: '@actual-external-work-role', cap: 1, ports };
+const actual = createGateSelftestDeclarations(context);
+const original = inspectGateSelftestDeclarations(actual);
+assert.equal(original, inspectGateSelftestDeclarations(actual), 'same exact instance yields its original immutable record');
+assert.equal(Object.isFrozen(original), true); assert.equal(Object.isFrozen(original.context), true);
+assert.equal(Object.isFrozen(original.bindings), true);
+assert.equal(original.instance, actual); assert.equal(original.sourceURL, sourceURL);
+assert.deepEqual(original.context, { root: context.root, work: context.work, cap: context.cap });
+for (const key of ['cases', 'groups', 'hooks', 'rootEvents', 'register', 'capturedDescriptors', 'assertDescriptorRefs', 'bindings', 'owns']) assert.equal(original[key], actual[key], 'inspector retains original ' + key);
+assert.equal(original.owns(original.cases[0]), true);
+assert.equal(Object.isFrozen(original.bindings.PLANTS), false);
+assert.equal(Object.isFrozen(original.bindings.PLANTS[0]), false);
+assert.equal(Object.isFrozen(original.bindings.PLANTS[0].re), false);
+assert.throws(() => { original.bindings.QUICK = {}; });
+original.assertDescriptorRefs();
+let callerReads = 0;
+const getter = {};
+for (const key of ['cases', 'register', 'owns', 'bindings']) Object.defineProperty(getter, key, { get() { callerReads++; throw Error('caller getter must not execute'); } });
+const proxy = new Proxy(actual, { get() { callerReads++; throw Error('caller Proxy get must not execute'); }, ownKeys() { callerReads++; throw Error('caller Proxy ownKeys must not execute'); }, getPrototypeOf() { callerReads++; throw Error('caller Proxy prototype must not execute'); } });
+const { createGateSelftestDeclarations: createForeign, inspectGateSelftestDeclarations: inspectForeign } = await import(sourceURL + '?foreign-instance-brand-control');
+const foreign = createForeign(context);
+assert.equal(inspectForeign(foreign).instance, foreign, 'the separate real module owns its own instance');
+const counterfeit = { ...actual, register() { throw Error('counterfeit registration must not execute'); } };
+const refusals = [];
+for (const [name, value] of [['undefined', undefined], ['null', null], ['primitive', 'instance'], ['empty', {}], ['clone', { ...actual }], ['counterfeit-register', counterfeit], ['inherited', Object.create(actual)], ['getter', getter], ['Proxy', proxy], ['foreign-module-instance', foreign]]) {
+  assert.throws(() => inspectGateSelftestDeclarations(value), error => error.code === 'ERR_GATE_CATALOG' && error.reason === 'FOREIGN_INSTANCE', name);
+  refusals.push(name);
+}
+assert.throws(() => inspectForeign(actual), error => error.code === 'ERR_GATE_CATALOG' && error.reason === 'FOREIGN_INSTANCE');
+assert.equal(callerReads, 0, 'brand lookup precedes every caller property read');
+assert.equal(actuatorCalls, 0);
+assert.equal(digest(readFileSync(sourcePath)), digest(before));
+process.stdout.write(JSON.stringify({ scope: 'Actual exact-instance source control only; no callback/hook/native/qualification', factory_sha256: digest(before), actual_cases: actual.cases.length, refusals, reverse_foreign_refused: true, caller_property_reads: callerReads, actuator_calls: actuatorCalls, original_reference_record_frozen: true, original_captures_deep_frozen: false }));
+`;
+
+test('adversarial: factory exact-instance brand refuses copied and foreign registration', { timeout: 30_000 }, () => {
+  assert.ok(baselineRegistration && registrationScratch, 'setup: coherent full registration must succeed first');
+  const before = hash(join(root, 'test/gate-selftest-cases.mjs'));
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', factoryInstanceBrandSource,
+    JSON.stringify({ root })], {
+    cwd: root, encoding: 'utf8', timeout: 20_000, maxBuffer: 2 * 1024 * 1024,
+    env: { ...process.env, TEMP: registrationScratch, TMP: registrationScratch, CAOS_TEMP_ROOT: registrationScratch,
+      NODE_OPTIONS: '', NODE_PATH: '' },
+  });
+  writeFileSync(join(registrationScratch, 'factory-instance-brand.stdout.json'), child.stdout ?? '');
+  writeFileSync(join(registrationScratch, 'factory-instance-brand.stderr.log'), child.stderr ?? '');
+  writeFileSync(join(registrationScratch, 'factory-instance-brand.child.json'), JSON.stringify({
+    scope: 'Exact owned pure instance-brand child; synchronously waited; no native actuator',
+    pid: child.pid, status: child.status, signal: child.signal, error: child.error?.message ?? null, source_sha256: before,
+  }, null, 2) + '\n');
+  assert.equal(child.error, undefined, 'setup: actual instance-brand child must launch and settle');
+  assert.ok(Number.isSafeInteger(child.pid) && child.pid > 0);
+  assert.equal(child.signal, null); assert.equal(child.status, 0, child.stderr); assert.equal(child.stderr, '');
+  const result = JSON.parse(child.stdout);
+  assert.equal(result.actual_cases, baselineRegistration.registration.case_count);
+  assert.equal(result.refusals.length, 10); assert.equal(result.reverse_foreign_refused, true);
+  assert.equal(result.caller_property_reads, 0); assert.equal(result.actuator_calls, 0);
+  assert.equal(result.original_reference_record_frozen, true); assert.equal(result.original_captures_deep_frozen, false);
+  assert.equal(hash(join(root, 'test/gate-selftest-cases.mjs')), before);
+});

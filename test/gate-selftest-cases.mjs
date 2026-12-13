@@ -3,6 +3,15 @@ import assert from 'node:assert/strict';
 import { extname, join } from 'node:path';
 import { gateTestGroupConcurrency } from './gate-selftest-options.mjs';
 
+// Exact returned instances are branded independently of their exposed rows.
+const DECLARATION_INSTANCES = new WeakMap();
+export function inspectGateSelftestDeclarations(instance) {
+  // WeakMap lookup reads no caller property and invokes no Proxy/getter trap.
+  const original = DECLARATION_INSTANCES.get(instance);
+  if (!original) throw Object.assign(new Error('Gate declarations: foreign instance'), { code: 'ERR_GATE_CATALOG', reason: 'FOREIGN_INSTANCE' });
+  return original;
+}
+
 export function createGateSelftestDeclarations({ root, work, cap, ports = {} }) {
   const unavailable = name => () => { throw new Error('Pure declaration cannot execute ' + name); };
   const spawnSync = ports.spawnSync ?? unavailable('spawnSync');
@@ -673,8 +682,10 @@ test('document traversal: below-fold benchmark live control passes and permanent
     registered = true;
     for (const event of rootEvents) invoke(event);
   }
-  return Object.freeze({ cases, groups, hooks, rootEvents, register, capturedDescriptors, assertDescriptorRefs,
-    bindings: { PLANTS, LEGIT, QUICK, SURF, SHOWCASE, BRAND, clean, root, work, show, serveSpa },
-    owns(row) { return allRows.has(row); },
-  });
+  const bindings = Object.freeze({ PLANTS, LEGIT, QUICK, SURF, SHOWCASE, BRAND, clean, root, work, show, serveSpa });
+  const owns = row => allRows.has(row);
+  const instance = Object.freeze({ cases, groups, hooks, rootEvents, register, capturedDescriptors, assertDescriptorRefs, bindings, owns });
+  DECLARATION_INSTANCES.set(instance, Object.freeze({ instance, context: Object.freeze({ root, work, cap }), sourceURL: import.meta.url,
+    cases, groups, hooks, rootEvents, register, capturedDescriptors, assertDescriptorRefs, bindings, owns }));
+  return instance;
 }
