@@ -577,3 +577,34 @@ test('adversarial: factory exact-instance brand refuses copied and foreign regis
   assert.equal(result.original_reference_record_frozen, true); assert.equal(result.original_captures_deep_frozen, false);
   assert.equal(hash(join(root, 'test/gate-selftest-cases.mjs')), before);
 });
+
+// Exact real public adapter primitives under authored call ports only.
+const deferredPortsSource = "import assert from 'node:assert/strict';\nimport { join } from 'node:path';\nimport { pathToFileURL } from 'node:url';\nconst request=JSON.parse(process.argv.at(-1));\nconst { createGateExecutionPorts, GATE_EXECUTION_PORT_NAMES }=await import(pathToFileURL(join(request.root,'test/release-qualification.mjs')).href);\nlet calls=0,getterCalls=0,proxyCalls=0;const checks=[];\nconst make=()=>Object.fromEntries(GATE_EXECUTION_PORT_NAMES.map(name=>[name,function(...args){assert.equal(this,undefined);calls++;return args[0]}]));\nconst binding=createGateExecutionPorts();assert.equal(Object.isFrozen(binding.ports),true);const map=make();binding.bind(map);binding.assertBound();\nfor(const name of GATE_EXECUTION_PORT_NAMES){const arg={name};assert.equal(binding.ports[name](arg),arg);checks.push('same-'+name)}\nassert.equal(calls,11);\nconst promise=Promise.resolve('same-promise');const p=createGateExecutionPorts(),pm=make();pm.runGate=function(){assert.equal(this,undefined);return promise};p.bind(pm);assert.equal(p.ports.runGate(),promise);checks.push('same-promise');\nconst sentinel=new Error('same-error');const e=createGateExecutionPorts(),em=make();em.buildFixture=function(){assert.equal(this,undefined);throw sentinel};e.bind(em);assert.throws(()=>e.ports.buildFixture(),error=>error===sentinel);checks.push('same-error');\nconst premature=createGateExecutionPorts();assert.throws(()=>premature.ports.runGate(),error=>error.code==='ERR_GATE_EXECUTION_PORT');assert.throws(()=>premature.bind(make()),error=>error.code==='ERR_GATE_EXECUTION_PORT');checks.push('premature-failed-latch');\nfor(const [name,makeInvalid] of [\n ['null',()=>null],['array',()=>[]],['empty',()=>({})],['missing',()=>{const m=make();delete m.runGate;return m}],['extra',()=>({...make(),extra(){}})],\n ['getter',()=>{const m=make();Object.defineProperty(m,'runGate',{get(){getterCalls++;throw Error('getter')}});return m}],\n ['map-Proxy',()=>new Proxy(make(),{get(){proxyCalls++;throw Error('proxy')},ownKeys(){proxyCalls++;throw Error('proxy')},getPrototypeOf(){proxyCalls++;throw Error('proxy')}})],\n ['function-Proxy',()=>{const m=make();m.runGate=new Proxy(function(){},{apply(){proxyCalls++;throw Error('proxy')}});return m}],\n ['JSON-function',()=>({...make(),runGate:'function(){}'})],['class',()=>({...make(),runGate:class IncorrectPort{}})]\n ]){const b=createGateExecutionPorts(),before=calls;assert.throws(()=>b.bind(makeInvalid()),name);assert.equal(calls,before);for(const key of GATE_EXECUTION_PORT_NAMES)assert.throws(()=>b.ports[key](),error=>error.code==='ERR_GATE_EXECUTION_PORT');assert.throws(()=>b.bind(make()),error=>error.code==='ERR_GATE_EXECUTION_PORT');checks.push(name)}\nconst rebound=createGateExecutionPorts();rebound.bind(make());assert.throws(()=>rebound.bind(make()),error=>error.code==='ERR_GATE_EXECUTION_PORT');assert.throws(()=>rebound.ports.runGate(),error=>error.code==='ERR_GATE_EXECUTION_PORT');checks.push('second-bind-latches');\nassert.equal(getterCalls,0);assert.equal(proxyCalls,0);\nconsole.log(JSON.stringify({scope:'Actual public transactional gateway source with authored functions only; no real execution ports',checks,checksPassed:checks.length,actualAuthoredCalls:calls,getterCalls,proxyCalls}));\n";
+const originalNodeReceiverSource = "import assert from 'node:assert/strict';\nimport { join } from 'node:path';\nimport { pathToFileURL } from 'node:url';\nconst request=JSON.parse(process.argv.at(-1));\nconst { createGateSelftestDeclarations }=await import(pathToFileURL(join(request.root,'test/gate-selftest-cases.mjs')).href);\nlet calls=0;const ports=Object.fromEntries(['spawnSync','createServer','existsSync','readdirSync','readFileSync','statSync','writeFileSync','build','buildFixture','makePlant','runGate'].map(name=>[name,()=>{throw Error('ACTUATOR:'+name)}]));\nconst d=createGateSelftestDeclarations({root:'@owned-source',work:'@owned-work',cap:1,ports});\nconst actual={test(...args){assert.equal(this,undefined,'original node:test named import receiver must be undefined');calls++;},describe(...args){assert.equal(this,undefined);calls++;args.at(-1)();},before(...args){assert.equal(this,undefined,'original before named import receiver must be undefined');calls++;},after(...args){assert.equal(this,undefined);calls++;}};\nd.register(actual,d.cases);assert.ok(calls>d.cases.length);console.log(JSON.stringify({scope:'actual original factory source only',cases:d.cases.length,nodeCalls:calls}));\n";
+
+function runPureAdapterProbe(id: string, source: string) {
+  assert.ok(registrationScratch, 'setup: complete coherent source registration precedes adapter controls');
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', source, JSON.stringify({ root })], {
+    cwd: root, encoding: 'utf8', timeout: 20_000, maxBuffer: 1024 * 1024,
+    env: { ...process.env, TEMP: registrationScratch, TMP: registrationScratch, CAOS_TEMP_ROOT: registrationScratch, NODE_OPTIONS: '', NODE_PATH: '' },
+  });
+  writeFileSync(join(registrationScratch, id + '.stdout.json'), child.stdout ?? '');
+  writeFileSync(join(registrationScratch, id + '.stderr.log'), child.stderr ?? '');
+  writeFileSync(join(registrationScratch, id + '.child.json'), JSON.stringify({ scope: 'Actual public source with authored call ports only', pid: child.pid, status: child.status, signal: child.signal, error: child.error?.message ?? null }, null, 2) + '\n');
+  assert.equal(child.error, undefined); assert.ok(Number.isSafeInteger(child.pid) && child.pid > 0);
+  assert.equal(child.signal, null); assert.equal(child.status, 0, child.stderr); assert.equal(child.stderr, '');
+  return JSON.parse(child.stdout);
+}
+
+test('adversarial: deferred execution ports bind atomically and retain original call semantics', { timeout: 30_000 }, () => {
+  const actual = runPureAdapterProbe('deferred-ports', deferredPortsSource);
+  assert.equal(actual.checksPassed, 25);
+  assert.equal(actual.actualAuthoredCalls, 11);
+  assert.equal(actual.getterCalls, 0); assert.equal(actual.proxyCalls, 0);
+});
+
+test('adversarial: Node registration preserves the original named-import receiver', { timeout: 30_000 }, () => {
+  const actual = runPureAdapterProbe('node-receiver', originalNodeReceiverSource);
+  assert.equal(actual.cases, baselineRegistration.registration.case_count);
+  assert.ok(actual.nodeCalls > actual.cases);
+});

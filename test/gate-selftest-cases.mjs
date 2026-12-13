@@ -668,16 +668,16 @@ test('document traversal: below-fold benchmark live control passes and permanent
     const invoke = event => {
       if (event.kind === 'case') {
         if (!selected.has(event)) return;
-        if (event.optionsPresent) node.test(event.name, event.options, event.callback);
-        else node.test(event.name, event.callback);
+        if (event.optionsPresent) Reflect.apply(node.test, undefined, [event.name, event.options, event.callback]);
+        else Reflect.apply(node.test, undefined, [event.name, event.callback]);
       } else if (event.kind === 'group') {
         if (!needed(event)) return;
         // Original declaration callback is retained separately. This wrapper
         // changes registration plumbing, never claims old group-body equality.
         const registerChildren = () => { for (const child of event.events) invoke(child); };
-        if (event.optionsPresent) node.describe(event.name, event.options, registerChildren);
-        else node.describe(event.name, registerChildren);
-      } else node[event.kind](event.callback);
+        if (event.optionsPresent) Reflect.apply(node.describe, undefined, [event.name, event.options, registerChildren]);
+        else Reflect.apply(node.describe, undefined, [event.name, registerChildren]);
+      } else Reflect.apply(node[event.kind], undefined, [event.callback]);
     };
     registered = true;
     for (const event of rootEvents) invoke(event);

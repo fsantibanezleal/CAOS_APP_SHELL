@@ -159,3 +159,33 @@ export function validateGateAssignment(assignment, expectedJoins, caseIds, index
   if (seen.size !== caseIds.length) refuse('COVERAGE', 'assignment omits actual catalog cases');
   return Object.freeze({ mode: 'shard', index, selectedIds: Object.freeze([...assignment.shards[index]]), assignment_sha256: sha256(canonicalJSON(assignment)), qualification: false });
 }
+
+/** One transactional map for the original named-import execution ports. */
+export const GATE_EXECUTION_PORT_NAMES = Object.freeze(['spawnSync', 'createServer', 'existsSync', 'readdirSync', 'readFileSync', 'statSync', 'writeFileSync', 'build', 'buildFixture', 'makePlant', 'runGate']);
+export function createGateExecutionPorts() {
+  let state = 'unbound', bindings = null;
+  const fail = message => { state = 'failed'; bindings = null; throw Object.assign(new Error('Gate execution ports: ' + message), { code: 'ERR_GATE_EXECUTION_PORT' }); };
+  const ports = Object.create(null);
+  for (const name of GATE_EXECUTION_PORT_NAMES) ports[name] = function (...args) {
+    if (state !== 'bound') return fail('execution before complete binding or after failed admission');
+    return Reflect.apply(bindings[name], undefined, args);
+  };
+  return Object.freeze({
+    ports: Object.freeze(ports),
+    bind(candidate) {
+      if (state !== 'unbound') return fail('binding is exactly once for this declaration instance');
+      state = 'binding';
+      try {
+        strictRecord(candidate, GATE_EXECUTION_PORT_NAMES, 'execution port map');
+        const frozen = Object.create(null);
+        for (const name of GATE_EXECUTION_PORT_NAMES) {
+          const value = Object.getOwnPropertyDescriptor(candidate, name).value;
+          if (typeof value !== 'function' || utilTypes.isProxy(value) || /^\s*class\b/.test(Function.prototype.toString.call(value))) return fail('every port must be the original callable named function');
+          frozen[name] = value;
+        }
+        bindings = Object.freeze(frozen); state = 'bound';
+      } catch (error) { state = 'failed'; bindings = null; throw error; }
+    },
+    assertBound() { if (state !== 'bound') return fail('all execution ports must be atomically bound before registration'); },
+  });
+}
