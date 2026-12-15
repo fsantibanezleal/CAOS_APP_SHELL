@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-
+import 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ExecutiveViewBody } from '../src/content/ExecutiveView.tsx';
 import { EXECUTIVE_SCHEMA_VERSION, executiveTextFields, validateExecutive } from '../src/content/executive.ts';

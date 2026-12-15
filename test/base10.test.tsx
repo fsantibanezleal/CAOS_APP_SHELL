@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-
+import 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { nearestPoint, parityRange, UPlotChart } from '../src/chart/UPlotChart.tsx';
 

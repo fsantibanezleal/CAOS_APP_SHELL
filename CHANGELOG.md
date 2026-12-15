@@ -1529,3 +1529,7 @@ All notable changes to this product. Format: `X.XX.XXX` (display, see the worksp
 ### Adoption
 
 - Products use `immersiveRoutes` and `railWidth` for guided full-screen stories and tuned desktop rails, then remove CSS overrides of shell-reserved classes.
+
+### Strict test typing
+
+Precise gate declarations and test-only annotations support the complete strict source/test/browser graph. `npm run check:tests` checks that graph; the normal unit suite includes one bounded compiler journey and compile-only negative public API contracts. Runtime code, dependency pins, defaults and prior assertions are preserved.

@@ -97,7 +97,7 @@ test('the shared 3D frame gives product-owned renderers a full-size accessible s
   const html = renderToStaticMarkup(createElement(Scene3DFrame, {
     label: 'Grinding mill and classifier', controls: createElement('button', null, 'Reset camera'),
     legend: createElement('p', null, 'Reference geometry'), status: createElement('p', null, 'Synthetic replay'),
-  } as Scene3DFrameProps, createElement('canvas', { 'aria-label': '3D grinding circuit' })));
+  } as unknown as Scene3DFrameProps, createElement('canvas', { 'aria-label': '3D grinding circuit' })));
   assert.match(html, /data-caos-scene3d-frame/);
   assert.match(html, /role="region" aria-label="Grinding mill and classifier"/);
   assert.match(html, /data-caos-scene3d-renderer/);
