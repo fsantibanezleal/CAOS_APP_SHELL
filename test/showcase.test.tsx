@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { createLinkedViewStore } from '../src/workbench/linkedViews';
 import { layoutCalloutHeader, layoutSceneCallouts, type SceneCalloutDef } from '../src/workbench/SceneCallouts';
 import { StoryFrame, type StoryStep } from '../src/workbench/StoryFrame';
-import { Scene3DFrame } from '../src/workbench/Scene3DFrame';
+import { Scene3DFrame, type Scene3DFrameProps } from '../src/workbench/Scene3DFrame';
 import { flyCamera, runStagedTransition } from '../src/workbench/motion';
 import { cameraForBounds, detailTier, explodedOffsets, flowSpeed, sceneEnvironment } from '../src/workbench/scene3d';
 
@@ -97,14 +97,14 @@ test('the shared 3D frame gives product-owned renderers a full-size accessible s
   const html = renderToStaticMarkup(createElement(Scene3DFrame, {
     label: 'Grinding mill and classifier', controls: createElement('button', null, 'Reset camera'),
     legend: createElement('p', null, 'Reference geometry'), status: createElement('p', null, 'Synthetic replay'),
-  }, createElement('canvas', { 'aria-label': '3D grinding circuit' })));
+  } as unknown as Scene3DFrameProps, createElement('canvas', { 'aria-label': '3D grinding circuit' })));
   assert.match(html, /data-caos-scene3d-frame/);
   assert.match(html, /role="region" aria-label="Grinding mill and classifier"/);
   assert.match(html, /data-caos-scene3d-renderer/);
   assert.match(html, /Reset camera/);
   assert.match(html, /Scene legend/);
   assert.match(html, /role="status"/);
-  const spanish = renderToStaticMarkup(createElement(Scene3DFrame, { label: 'Escena del circuito', legendLabel: 'Leyenda de escena', legend: 'Geometría de referencia' }, createElement('svg')));
+  const spanish = renderToStaticMarkup(createElement(Scene3DFrame, { label: 'Escena del circuito', legendLabel: 'Leyenda de escena', legend: 'Geometría de referencia' } as Scene3DFrameProps, createElement('svg')));
   assert.match(spanish, /aria-label="Leyenda de escena"/);
 });
 

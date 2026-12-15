@@ -1,3 +1,5 @@
+import { withFixturePages } from './fixture-lifecycle';
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, type Server } from 'node:http';
@@ -34,10 +36,13 @@ before(async () => {
   });
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   const chartCss = await readFile(new URL('../chart.css', import.meta.url), 'utf8');
+  const fixtureAssets = await fixtureResources();
   server = createServer((req, res) => {
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     if (req.url === '/consumer.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(script.outputFiles[0].text); }
     else if (req.url === '/styles.css') { res.setHeader('Content-Type', 'text/css'); res.end(css + chartCss); }
-    else { res.setHeader('Content-Type', 'text/html'); res.end('<!doctype html><html data-theme="light"><head><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/consumer.js"></script></body></html>'); }
+    else { if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
+    res.setHeader('Content-Type', 'text/html'); res.end('<!doctype html><html data-theme="light"><head><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/consumer.js"></script></body></html>'); }
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   address = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -46,34 +51,38 @@ before(async () => {
 after(async () => { await browser?.close(); await new Promise<void>((resolve) => server?.close(() => resolve())); });
 
 for (const lo of ['1e-124', '1e-300']) {
-  test(`a log x axis down to ${lo} draws without an error (known shell defect 31)`, async () => {
-    const page = await browser.newPage({ viewport: { width: 800, height: 480 } });
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${address}/?axis=x&lo=${lo}`);
-    await page.waitForSelector('.caos-chart[data-drawn="1"] canvas', { timeout: 10000 });
-    await page.waitForTimeout(300);
-    assert.deepEqual(errors, [], `page errors at ${lo}: ${errors.join(' | ')}`);
-    await page.close();
-  });
+  test(`a log x axis down to ${lo} draws without an error (known shell defect 31)`, async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+      const page = owner.own(await browser.newPage({ viewport: { width: 800, height: 480 } }));
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`${address}/?axis=x&lo=${lo}`);
+      await page.waitForSelector('.caos-chart[data-drawn="1"] canvas', { timeout: 10000 });
+      await page.waitForTimeout(300);
+      assert.deepEqual(errors, [], `page errors at ${lo}: ${errors.join(' | ')}`);
+      await owner.close(page);
+    });
+});
 }
 
 for (const lo of ['1e-5', '1e-22', '1e-23', '1e-124', '1e-300']) {
-  test(`a log axis down to ${lo} draws without an error (known shell defect 31)`, async () => {
-    const page = await browser.newPage({ viewport: { width: 800, height: 480 } });
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${address}/?lo=${lo}`);
-    await page.waitForSelector('.caos-chart[data-drawn="1"] canvas', { timeout: 10000 });
-    await page.waitForTimeout(300);
-    assert.deepEqual(errors, [], `page errors at ${lo}: ${errors.join(' | ')}`);
-    // Use the keyboard crosshair so every tested log range reads the same data point.
-    // A fixed pointer y can be far from every series when the log span changes by hundreds of decades.
-    await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-chart-focus')), true);
-    await page.keyboard.press('ArrowRight');
-    const read = await page.locator('.caos-chart-readout').textContent();
-    assert.match(read ?? '', /^Year 2000 · Reference test /, `the keyboard readout: ${read}`);
-    await page.close();
-  });
+  test(`a log axis down to ${lo} draws without an error (known shell defect 31)`, async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+      const page = owner.own(await browser.newPage({ viewport: { width: 800, height: 480 } }));
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`${address}/?lo=${lo}`);
+      await page.waitForSelector('.caos-chart[data-drawn="1"] canvas', { timeout: 10000 });
+      await page.waitForTimeout(300);
+      assert.deepEqual(errors, [], `page errors at ${lo}: ${errors.join(' | ')}`);
+      // Use the keyboard crosshair so every tested log range reads the same data point.
+      // A fixed pointer y can be far from every series when the log span changes by hundreds of decades.
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute('data-chart-focus')), true);
+      await page.keyboard.press('ArrowRight');
+      const read = await page.locator('.caos-chart-readout').textContent();
+      assert.match(read ?? '', /^Year 2000 · Reference test /, `the keyboard readout: ${read}`);
+      await owner.close(page);
+    });
+});
 }

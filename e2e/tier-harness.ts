@@ -1,3 +1,5 @@
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
+import { collectKaTeXResources, type FontResourceCollection } from './font-evidence';
 import { createServer, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +17,7 @@ export interface TierPage {
   address: string;
   close: () => Promise<void>;
   /** Opens a form in a new page; `errors` collects page errors and console errors. */
-  open: (query: string, opts?: { width?: number; height?: number; touch?: boolean }) => Promise<{ page: Page; context: BrowserContext; errors: string[] }>;
+  open: (query: string, opts?: { width?: number; height?: number; touch?: boolean }) => Promise<{ page: Page; context: BrowserContext; errors: string[]; resources: FontResourceCollection }>;
 }
 
 export async function startTierPage(entry: string): Promise<TierPage> {
@@ -31,33 +33,22 @@ export async function startTierPage(entry: string): Promise<TierPage> {
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   const chartCss = await readFile(new URL('../chart.css', import.meta.url), 'utf8');
   const uplotCss = await readFile(new URL('../node_modules/uplot/dist/uPlot.min.css', import.meta.url), 'utf8');
-  const katexCss = await readFile(new URL('../node_modules/katex/dist/katex.min.css', import.meta.url), 'utf8');
+  const fixtureAssets = await fixtureResources();
   const server: Server = createServer((req, res) => {
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     const url = (req.url ?? '/').split('?')[0];
     if (url === '/entry.js') {
       res.setHeader('Content-Type', 'text/javascript');
       res.end(script.outputFiles[0].text);
     } else if (url === '/styles.css') {
       res.setHeader('Content-Type', 'text/css');
-      // the @import of styles.css points at KaTeX's sheet, served below from the same place
+      // KaTeX is linked separately through the shared exact-byte resource provider.
       res.end(uplotCss + css.replace('@import "katex/dist/katex.min.css";', '') + chartCss);
-    } else if (url === '/katex.css') {
-      res.setHeader('Content-Type', 'text/css');
-      res.end(katexCss.replace(/url\(fonts\//g, 'url(/katex-fonts/'));
-    } else if (url.startsWith('/katex-fonts/')) {
-      readFile(fileURLToPath(new URL(`../node_modules/katex/dist/fonts/${url.slice('/katex-fonts/'.length)}`, import.meta.url)))
-        .then((b) => {
-          res.setHeader('Content-Type', url.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream');
-          res.end(b);
-        })
-        .catch(() => {
-          res.statusCode = 404;
-          res.end();
-        });
     } else {
+      if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
       res.setHeader('Content-Type', 'text/html');
       res.end(
-        '<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/katex.css"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/entry.js"></script></body></html>',
+        '<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/katex/dist/katex.min.css"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/entry.js"></script></body></html>',
       );
     }
   });
@@ -74,13 +65,14 @@ export async function startTierPage(entry: string): Promise<TierPage> {
     open: async (query, opts = {}) => {
       const context = await browser.newContext({ viewport: { width: opts.width ?? 900, height: opts.height ?? 700 }, hasTouch: Boolean(opts.touch), isMobile: Boolean(opts.touch) && (opts.width ?? 900) < 600 });
       const page = await context.newPage();
+      const resources = collectKaTeXResources(page, address);
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       page.on('console', (m) => {
         if (m.type() === 'error') errors.push(m.text());
       });
       await page.goto(`${address}/?${query}`);
-      return { page, context, errors };
+      return { page, context, errors, resources };
     },
   };
 }

@@ -9,7 +9,16 @@ import { startHarness } from './harness.ts';
 test('SHW-076 mobile StoryFrame tabs snap as complete readable steps', async () => {
   const captureBase = process.env.CAOS_TEMP_ROOT ? resolve(process.env.CAOS_TEMP_ROOT) : tmpdir();
   const captureDir = await mkdtemp(join(captureBase, 'shell-262-story-stepper-'));
-  const captures: { file: string; sha256: string; width: number; lang: string; theme: string }[] = [];
+  type Layout = {
+    viewport: { left:number; right:number };
+    controls: { text:string|null; left:number; right:number; width:number }[];
+    row: { left:number; right:number; width:number; scrollLeft:number };
+    active: { left:number; right:number; width:number; selected:string|null; current:string|null; text:string|null; scrollCut:number };
+    textRects: { left:number; right:number; top:number; bottom:number }[];
+    visible: { step:number; left:number; right:number; intersects:boolean; fullyVisible:boolean }[];
+    pageOverflow:boolean;
+  };
+  const captures: { file: string; sha256: string; width: number; lang: string; theme: string; layout?: Layout }[] = [];
   await mkdir(captureDir, { recursive: true });
   const h = await startHarness(`
     import React, { useEffect, useState } from 'react';

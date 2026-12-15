@@ -1,3 +1,4 @@
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, type Server } from 'node:http';
@@ -40,7 +41,9 @@ before(async () => {
     define: { 'process.env.NODE_ENV': '"production"' },
   });
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  const fixtureAssets = await fixtureResources();
   server = createServer((req, res) => {
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     if (req.url === '/rail.js') {
       res.setHeader('Content-Type', 'text/javascript');
       res.end(script.outputFiles[0].text);
@@ -48,6 +51,7 @@ before(async () => {
       res.setHeader('Content-Type', 'text/css');
       res.end(css);
     } else {
+      if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
       res.setHeader('Content-Type', 'text/html');
       res.end('<!doctype html><html data-theme="light"><head><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/rail.js"></script></body></html>');
     }

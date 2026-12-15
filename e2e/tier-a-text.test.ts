@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import type { Page } from '@playwright/test';
 import { startTierPage, type TierPage } from './tier-harness.ts';
+import { requireKaTeXEvidence } from './font-evidence';
 
 // Shell 0.19.0, the two text defects of the Contraste capture review (U16-R2): D2 a square root that collapsed to under 2 px in
 // documentation prose (.prose svg { height: auto } beat KaTeX's own rule), and D3 a rotated y-axis title longer than the plot that
@@ -65,10 +66,11 @@ after(async () => {
 });
 
 test('D2: a square root inside prose keeps its intrinsic height, inline and in a display equation', async () => {
-  const { page, errors } = await t.open('form=prose');
+  const { page, errors, resources } = await t.open('form=prose');
   try {
     await page.waitForSelector('.prose .katex svg', { timeout: 10000 });
     await page.evaluate(`document.fonts.ready`);
+    await requireKaTeXEvidence(page, resources);
     const sizes = await page.evaluate(() =>
       [...document.querySelectorAll('.prose .katex svg')].map((svg) => {
         const r = svg.getBoundingClientRect();
@@ -84,7 +86,7 @@ test('D2: a square root inside prose keeps its intrinsic height, inline and in a
       return r ? { w: r.width, h: r.height } : null;
     });
     assert.ok(path && path.h >= 8, `the radical path: ${JSON.stringify(path)}`);
-    assert.deepEqual(errors.filter((e) => !/Failed to load resource/.test(e)), []);
+    assert.deepEqual(errors, []);
   } finally {
     await page.close();
   }

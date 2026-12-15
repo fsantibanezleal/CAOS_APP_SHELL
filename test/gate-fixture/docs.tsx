@@ -1,7 +1,7 @@
 // The documentation pages of the gate's fixture (ADR-0017 section 2.1): every page carries the areas its page must have,
 // in plain, truthful filler about the fixture itself (a test product that exists to exercise the gate). The self-test
 // plants one defect per floor through `plant` (`window.__PLANT__`); clean, every floor holds in both languages.
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { BarChart, Callout, DocSection, Equation, ExecutiveView, Figure, Glossary, InlineMath, PlotCard, SubTabs, Tabs, pick, type BiText } from '../../src/index';
 import { UPlotChart } from '../../src/chart';
 import executiveData from './executive/executive.json';

@@ -154,7 +154,8 @@ Validation, red on 0.23.2 and green on 0.24.0:
 | Case | Plant or fixture | Expected |
 |---|---|---|
 | a card that covers another only on a phone | `showcase-overlap-mobile` (a media query moves the recovery card over the top row below 500 px) | G21 `callouts <a> and <b> overlap` at `390x844 light en story` |
-| a card widened for longer Spanish text only in Spanish | `showcase-overlap-es` (`html[lang="es"]` widens the power card to 320 px) | G21 `callouts power and recovery overlap` at `1280x800 light es story` |
+| two cards forced to overlap only in Spanish | `showcase-overlap-es` (keeps both measured card widths but sets both cards to the same Spanish desktop position) | G21 `callouts power and recovery overlap` at `1280x800 light es story` |
+| all anchored callouts are hidden only in Spanish; English is unchanged | `showcase-hidden-es` (`html[lang="es"] [data-caos-callout] { display:none!important; }`) | SHG-100/G21 `stage has 0 visible anchored callouts; ADR-0082 requires at least 3` at `1280x800 light es story`, including non-primary SHG-090 matrix contexts |
 | a state shown by colour alone | `showcase-state-colour-only` (the state label hidden) | G21 `callout feed shows its state by colour alone` |
 | the clean showcase | `showcase` at 390x844 and 1280x800, light and dark, en and es | 0 failures; `storyContexts` lists the four 390 and the four 1280 contexts |
 
@@ -164,3 +165,26 @@ The clean showcase in the wider matrix exposed two fixture defects that the main
 was measured in English at 1280 only: the Spanish values were written with a decimal point (G11) and the story held 374
 characters at 390, under the 400-character floor, with the step headlines hidden (G4). The fixture now formats its
 values in the reader's language and its panel carries one sentence of evidence.
+
+Historical width-mutation record, superseded for `showcase-hidden-es` by the source repair below:
+
+The 0.26.5 release candidate exposed a third gap in that matrix assertion. At candidate `5018903`, `showcase-overlap-es`
+unexpectedly passed while its Spanish capture had no visible callout layer: a 320 px forced width made the layer's
+card measurements inconsistent, so it was not an overlap reproduction. The minimum-three assertion also ran only in
+the primary context. The correction keeps that width mismatch as `showcase-hidden-es`, adds the minimum-three check to
+the shared matrix callout check, and makes `showcase-overlap-es` move two otherwise measurable cards into the same
+position. On Node 24.15.0 with the candidate's Chromium 1.63 browser, both negative controls passed (2/2), the clean
+G21 story passed across its phone/desktop, light/dark and English/Spanish matrix (1/1), and the complete package unit
+suite passed (363/363), the full browser/component suite passed (336/336, no skips; 723,468 ms), and `npm run build`
+plus `npm run check:sdd` passed (463 live requirements). The exact candidate commands and captured run are tracked in
+shell issue 273; these package and browser checks do not replace the full G15 gate.
+
+The subsequent full G15 on the original width-mutation source failed the hidden-Spanish plant: the injected 320 px width produced overlap failures rather than the exact zero-visible-callout failure. That failed run remains a failed fixture reproduction; it is not evidence of a production visibility bypass and does not change the historical results above.
+
+The reviewed source repair supersedes only that hidden-Spanish width injection with `html[lang="es"] [data-caos-callout] { display:none!important; }`. Its owning requirements are SHG-100 (at least three visible anchored callouts in every context) and SHG-090 (the story matrix); SHG-076 executive SVG transforms are unchanged. The existing G15 test, exact message, mode, three story routes, all other plants, counts, default concurrency and deadlines remain unchanged.
+
+Before execution, the discriminating browser journey is three visible anchored callouts in English and zero in Spanish on `/story/measure`, `/story/phase` and `/story/decision`. The existing `G21: showcase-hidden-es` control must observe the exact SHG-100 failure in `1280x800 light es story`; the clean story must retain its full phone/desktop, light/dark and EN/ES positive matrix. These are prospective expectations, not rendered observations. Focused original-source RED, corrected-source GREEN, complete G15 and all applicable browser, build, unit, SDD, package, installed-consumer and release gates remain required; this source-only repair claims none of them.
+
+## PlotCard region containment (issue 259)
+
+- SHG-101. A planted card keeps a real painted drawing and existing stage-floor evidence while its direct body extends beyond the outer figure. G6 must report that body/figure contradiction rather than accept a sufficiently tall or painted body. The clean fixture and normal-flow cards remain positive controls; no floor, route or existing check is relaxed.

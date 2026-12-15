@@ -1,11 +1,12 @@
+/** @jsxRuntime classic */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router';
+
 import { Equation } from '../src/content/Equation.tsx';
 import { Cite, CitationsProvider, DocReferences, ReferenceList } from '../src/content/Cite.tsx';
-import { AppShell } from '../src/shell/AppShell.tsx';
+
 
 /**
  * ADR rules the shell enforces at runtime (ADR-0078 "rules live in the base"): each violation is reported with

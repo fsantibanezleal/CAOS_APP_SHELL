@@ -1,3 +1,4 @@
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, type Server } from 'node:http';
@@ -19,10 +20,13 @@ before(async () => {
     createRoot(document.getElementById('root')).render(<BrowserRouter><App/></BrowserRouter>);
   `,resolveDir:root,sourcefile:'consumer.tsx',loader:'tsx'},bundle:true,format:'esm',platform:'browser',write:false,define:{'process.env.NODE_ENV':'"production"'}});
   const css=await readFile(new URL('../styles.css',import.meta.url),'utf8');
+  const fixtureAssets = await fixtureResources();
   server=createServer((req,res)=>{
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     if(req.url==='/consumer.js'){res.setHeader('Content-Type','text/javascript');res.end(script.outputFiles[0].text);}
     else if(req.url?.endsWith('.css')){res.setHeader('Content-Type','text/css');res.end(req.url==='/styles.css'?css:'');}
-    else {res.setHeader('Content-Type','text/html');res.end('<!doctype html><html data-theme="dark"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/consumer.js"></script></body></html>');}
+    else {if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
+    res.setHeader('Content-Type','text/html');res.end('<!doctype html><html data-theme="dark"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/consumer.js"></script></body></html>');}
   });
   await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));
   address=`http://127.0.0.1:${(server.address() as {port:number}).port}`;

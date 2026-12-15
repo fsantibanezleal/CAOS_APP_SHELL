@@ -1,12 +1,27 @@
-## Unreleased
+## [0.26.005] - 2026-12-12
 
 ### Fixed
 
+- Contained immersive stories keep their stage inside tablet viewports above 760 px, even when the evidence panel contains more controls than fit. The panel scrolls independently instead of enlarging the drawing beyond the screen. Phone story flow and ordinary tablet document scrolling retain their existing behavior (issue #246, SHW-071).
+- Scene callout values and units wrap inside their measured cards at narrow widths, preserving complete quantities instead of an ellipsis. The measured header band follows the resulting card heights. G21 now refuses hidden, clipped or mismatched value/unit content even when its data attributes remain complete (issue #248, SHW-072).
+- Documentation and CSS comments reflect the intentional full-width DocPage behavior required by amended ADR-0017; the layout itself is unchanged.
+- Gate self-tests require an external scratch root and accept a validated scheduling cap for shared devices. Test coverage, matrix dimensions, assertions and timeouts are unchanged (issue #254, SHR-005).
 - Required gate captures use unique exclusive paths and an append-only state/byte/hash ledger. Distinct executive tabs and normal/wide Focus states are retained. Screenshot failures report G14, failed-state images remain inspectable, and final verification occurs before verdict/counts. Native PNG bytes require matching CSS dimensions and bounded valid decompression/scanlines in addition to CRCs. Index/report write failures cannot leave an accepted completion marker (issue #249).
-- The development/test Router baseline is exact 8.5.3; the library's consumer peer ranges remain unchanged. The previous lock reported development dependency advisories with different exposure conditions, including server-rendering features and browser route matching. No exploitation claim is made (issue #251).
+- The development/test Router baseline is exact 8.5.4; the library's consumer peer ranges remain unchanged. The previous lock reported development dependency advisories with different exposure conditions, including server-rendering features and browser route matching. No exploitation claim is made (issue #251).
+- On phones, filling PlotCard figures contain every drawing region while preserving the mobile body-height clamp and the existing parent scroll owner. G6 measures direct-region containment so an oversized body cannot evade its frame check (issue #259, SHW-075, SHG-101).
+- Component fixtures serve the exact locked KaTeX CSS and fonts with correct MIME and explicit missing-resource refusal. Equation checks require loaded font faces and reject fallback-only or wrong-MIME evidence; supported document navigation and existing layout thresholds are retained (issue #269, SHR-006). This correction does not establish the cause of an earlier navigation timeout.
+
+- Component-fixture failures preserve their original error and attempt cleanup once for every known owned page, including initialization and paired acquisition, with explicit incomplete states and bounded public-fixture lifecycle metadata (issue #272, SHR-008). Collector storage uses fixed circular slots with fresh events and unchanged chronological evidence; fixed classifiers are shared without changing URL/privacy semantics. Final metadata includes observation teardown and clock loss without inferring a page leak; invalid clocks cannot extend the administrative wait. Successful browser options, assertions and deadlines are unchanged; this does not establish the cause of an initial navigation stall.
+
+- The development browser toolchain pins Playwright 1.66.0 and adds native original-request controls for complete no-store streams, declared-length truncation of valid JSON and explicit cancellation (issue #268, SHG-110 to SHG-112). Server cache policy and navigation waits/deadlines are unchanged; the cause of issue #255 remains unestablished.
+- G21 requires at least three visible anchored callouts in every story size, theme and language. Separate Spanish fixtures now exercise genuine card overlap and unavailable callout layers without substituting one failure for the other (issue #273, SHG-100).
+- Package license metadata now agrees with the existing Apache-2.0 LICENSE; the authoritative license bytes are unchanged.
+
+- Native transport test compilation declares exact @types/node 24.19.5 with locked undici-types 7.24.6 instead of relying on absent ambient Node API declarations. Both are development-only type packages; runtime, public peers, assertions and browser prerequisites are unchanged. The earlier strict native check failure and all pending successor gates remain explicit (issue #268).
 
 ### Adoption
 
+- Pin 0.26.5 exactly and rerun the complete installed-package gate. Products using `contain` with `immersiveRoutes` receive the tablet containment correction without a local CSS override.
 - Run each gate with a fresh external output, for example `npm run gate -- --out <temp-root>/<product>/<run>`. A reused manifest, report/index or nonempty capture folder is refused without deleting prior evidence. Retain and inspect the new `captures.jsonl`, its report reference and every selected image; successful-attempt and retained-image counts can differ when a changing state produced a diagnostic image.
 - The complete template gate must pass on the packed candidate before shell publication, then again on the exact published package before template release and product adoption. Existing navigation/layout/check timeouts and capture-selection scope remain binding. These notes describe unreleased source, not a published or accepted release.
 
@@ -1514,3 +1529,7 @@ All notable changes to this product. Format: `X.XX.XXX` (display, see the worksp
 ### Adoption
 
 - Products use `immersiveRoutes` and `railWidth` for guided full-screen stories and tuned desktop rails, then remove CSS overrides of shell-reserved classes.
+
+### Strict test typing
+
+Precise gate declarations and test-only annotations support the complete strict source/test/browser graph. `npm run check:tests` checks that graph; the normal unit suite includes one bounded compiler journey and compile-only negative public API contracts. Runtime code, dependency pins, defaults and prior assertions are preserved.

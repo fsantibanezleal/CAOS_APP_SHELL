@@ -1,8 +1,8 @@
 {
   "name": "@fasl-work/caos-app-shell",
-  "version": "0.26.4",
+  "version": "0.26.5",
   "description": "Shared web-app shell, workbench primitives, content primitives, design system and measured gate for the CAOS / Faena public apps (ADR-0016, ADR-0017, ADR-0071).",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "author": "Felipe Santibáñez-Leal",
   "repository": {
     "type": "git",
@@ -50,12 +50,13 @@
   "scripts": {
     "build": "tsup",
     "test": "node --import tsx --test \"test/**/*.test.ts\" \"test/**/*.test.tsx\" \"test/**/*.test.mjs\"",
-    "test:browser": "node --import tsx --test --test-concurrency=1 \"e2e/**/*.test.ts\"",
+    "test:browser": "node --import tsx --test --test-concurrency=1 --test-reporter=tap \"e2e/**/*.test.ts\"",
     "prepare": "npm run build",
     "prepublishOnly": "npm run build",
     "prebuild": "node scripts/reserved-classes.mjs",
     "test:gate": "node --test test/gate-selftest.mjs",
-    "check:sdd": "python scripts/check_sdd.py ."
+    "check:sdd": "python scripts/check_sdd.py .",
+    "check:tests": "tsc --project tsconfig.tests.json --pretty false"
   },
   "peerDependencies": {
     "katex": "^0.16.0 || ^0.17.0 || ^0.18.0 || ^0.19.0",
@@ -68,7 +69,8 @@
     "uplot": "^1.6.30"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "esbuild": "0.28.1",
@@ -80,8 +82,8 @@
     "tsup": "^8.3.5",
     "tsx": "^4.23.0",
     "typescript": "^5.7.3",
-    "zustand": "^5.0.2",
-    "uplot": "1.6.32"
+    "uplot": "1.6.32",
+    "zustand": "^5.0.2"
   },
   "overrides": {
     "esbuild": "0.28.1"

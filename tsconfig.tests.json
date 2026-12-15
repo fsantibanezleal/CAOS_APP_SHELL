@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/**/*",
+    "test/**/*",
+    "e2e/**/*"
+  ],
+  "compilerOptions": {
+    "types": [
+      "node",
+      "react",
+      "react-dom"
+    ],
+    "allowImportingTsExtensions": true
+  },
+  "files": [
+    "test/docFloors.test.ts",
+    "test/docFloors.test.tsx"
+  ]
+}
