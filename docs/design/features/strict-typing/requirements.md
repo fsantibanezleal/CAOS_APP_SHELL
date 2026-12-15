@@ -13,3 +13,5 @@ Status: live
 | SHR-015 | THE static result SHALL remain distinct from runtime, browser, G15, consumer, publication and adoption acceptance. | `test/strictTyping.test.ts::SHR-009 to SHR-015: the complete strict test graph and public contracts compile without source mutation` |
 
 Historical refactoring acceptance separately requires preservation of original assertions and runtime inputs. It is established by the retained raw-source delta, 29-file executable-token comparison, 910 original assertion comparisons and independently reviewed alpha/import evidence. The named compiler journey checks current-source neutrality; it does not compare the pre-refactoring source.
+
+The complete graph includes both test/docFloors.test.ts and test/docFloors.test.tsx through explicit files entries alongside the broad include patterns. Actual JSX factory bindings are retained with truthful per-file classic JSX pragmas. Automatic TypeScript emission is not proof that a different runtime transformer can omit those bindings.

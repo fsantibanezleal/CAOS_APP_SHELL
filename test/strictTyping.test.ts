@@ -81,7 +81,7 @@ test('SHR-009 to SHR-015: the complete strict test graph and public contracts co
   const library = JSON.parse(await readFile(path.join(root, 'tsconfig.json'), 'utf8'));
   const project = JSON.parse(await readFile(path.join(root, 'tsconfig.tests.json'), 'utf8'));
   for (const flag of ['strict', 'noUnusedLocals', 'noUnusedParameters', 'noEmit']) assert.equal(library.compilerOptions[flag], true, flag);
-  assert.deepEqual(project, { extends: './tsconfig.json', include: ['src/**/*', 'test/**/*', 'e2e/**/*'], compilerOptions: { types: ['node', 'react', 'react-dom'], allowImportingTsExtensions: true } });
+  assert.deepEqual(project, { extends: './tsconfig.json', include: ['src/**/*', 'test/**/*', 'e2e/**/*'], files: ['test/docFloors.test.ts', 'test/docFloors.test.tsx'], compilerOptions: { types: ['node', 'react', 'react-dom'], allowImportingTsExtensions: true } });
   const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
   assert.equal(pkg.scripts['check:tests'], 'tsc --project tsconfig.tests.json --pretty false');
   assert.equal(pkg.scripts.test, 'node --import tsx --test "test/**/*.test.ts" "test/**/*.test.tsx" "test/**/*.test.mjs"');

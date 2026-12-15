@@ -1,6 +1,7 @@
+/** @jsxRuntime classic */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import 'react';
+import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 /** A reader who chose Spanish: the stored language is read when the shell loads, so it is set before the import. */

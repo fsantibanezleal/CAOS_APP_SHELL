@@ -1,6 +1,7 @@
+/** @jsxRuntime classic */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import 'react';
+import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import type { ShellConfig } from '../src/shell/AppShell.tsx';

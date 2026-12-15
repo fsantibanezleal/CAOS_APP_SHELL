@@ -1,7 +1,8 @@
+/** @jsxRuntime classic */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import 'react';
+import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ExecutiveViewBody } from '../src/content/ExecutiveView.tsx';
 import { FOUR_CS } from '../src/content/executive.ts';
