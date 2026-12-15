@@ -1,3 +1,4 @@
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, type Server } from 'node:http';
@@ -13,13 +14,16 @@ let browser: Browser, server: Server, address: string;
 const TRANSITION_MS = 400;
 before(async () => {
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  const fixtureAssets = await fixtureResources();
   server = createServer((req, res) => {
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     if (req.url === '/styles.css') {
       res.setHeader('Content-Type', 'text/css');
       res.end(css);
       return;
     }
     const theme = req.url?.includes('dark') ? 'dark' : 'light';
+    if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
     res.setHeader('Content-Type', 'text/html');
     res.end(
       `<!doctype html><html data-theme="${theme}"><head><link rel="stylesheet" href="/styles.css"></head><body>` +

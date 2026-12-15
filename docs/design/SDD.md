@@ -1,7 +1,7 @@
 # Software design document: `@fasl-work/caos-app-shell`
 
 This is the shell's first software design document (ADR-0075). It says what the shell is, what it promises
-to products, and which test or gate plant fails when a promise breaks. The requirements live in ten files, one per
+to products, and which test or gate plant fails when a promise breaks. The requirements live in eleven files, one per
 area, under [`features/`](features/); each row names an existing test or a gate plant, and the CI step
 `scripts/check_sdd.py` reads them. The behaviour itself is described in [`docs/01_structure.md`](../01_structure.md)
 to [`docs/09_versions.md`](../09_versions.md); this document does not repeat those pages, it fixes the contracts and
@@ -18,6 +18,8 @@ the verification.
 | Theme and language | SHT | [`features/theme-and-language/requirements.md`](features/theme-and-language/requirements.md) |
 | Architecture modal | SHA | [`features/architecture-modal/requirements.md`](features/architecture-modal/requirements.md) |
 | The gate | SHG | [`features/gate/requirements.md`](features/gate/requirements.md) |
+| Browser transport | SHG | [`features/browser-transport/requirements.md`](features/browser-transport/requirements.md) |
+| Failure diagnostics | SHG | [`features/failure-diagnostics/requirements.md`](features/failure-diagnostics/requirements.md) |
 | Release and versions | SHR | [`features/release/requirements.md`](features/release/requirements.md) |
 
 ## Problem and non-goals
@@ -174,7 +176,8 @@ Development dependencies (pinned or ranged as `package.json` states):
 
 | Package | Version | Used for |
 |---|---|---|
-| `@playwright/test` | 1.63.0 (exact) | the browser suites in `e2e/` and the gate self-test |
+| `@playwright/test` | 1.66.0 (exact) | the browser suites in `e2e/` and the gate self-test |
+| `@types/node` | 24.19.5 (exact), with locked `undici-types` 7.24.6 | declared Node API types for native test compilation; no runtime or public peer dependency |
 | `esbuild` | 0.28.1 (exact, also an `overrides` entry) | the bundler under `tsup` and the fixture build |
 | `lucide-react` | 1.43.0 (exact) | the installed Lucide for the bundle test (`test/lucideCompatibility.test.ts`) |
 | `uplot` | 1.6.32 (exact) | the installed uPlot for the chart tests |
@@ -319,7 +322,7 @@ reads this file from the installed package. The counts and the separation are he
 
 Gate CLI options (`bin/caos-shell-gate.mjs`): a subject, `--serve <dir>` (with `--base-path`) or `--url <origin>`, and the required `--expect-brand`; `--routes`, `--workbench`,
 `--sizes`, `--themes`, `--langs`, `--case-sample`, `--single-case`, `--idle-ms`, `--settle-ms`, `--text-floor`, `--instrument-min`, `--stage-fill-min`, `--stage-floor`,
-`--wide-font-sizes`, `--no-wide-font`, `--out`. Exit 1 on any failure, 2 on misuse (SHG-002). The report is `gate-report.json` plus `shots/` and `index.html` (SHG-001).
+`--wide-font-sizes`, `--no-wide-font`, `--out`. Exit 1 on any failure, 2 on misuse (SHG-002). The report is `gate-report.json` plus `shots/`, append-only `captures.jsonl` and `index.html` (SHG-001, SHG-096 to SHG-099). A fresh output is required; prior evidence is never deleted. The [capture evidence contract](features/gate/capture-evidence.md) separates requested traversal state from actual before/after browser observations, records every selected attempt, preserves exclusive PNG bytes/hash and represents failures/skips explicitly. `captureManifest` adds version/path/hash/bytes, completeness and attempted/succeeded/failed/skipped/image totals; existing numeric `captures` counts retained images. Verification precedes the verdict and the report is written last as the completion marker. A complete event ledger can contain failed attempts; `ok` remains false on every required-evidence failure. No power-loss durability or atomic pixel/DOM equivalence is inferred.
 
 The exact-pin rule (ADR-0078 section 5). A product pins the shell exactly, never with a caret, so the build it gated is the build it ships; it moves to a new release only when its owner names
 it, bumps the pin, removes the overrides the release makes unnecessary, and passes the gate again ([`docs/08_releasing.md`](../08_releasing.md)).
@@ -480,3 +483,31 @@ Version 0.26.002 fixes a defect of 0.26.001, with a test that fails on 0.26.001:
 Version 0.26.003 adds an opt-in Focus control disclosure (SHF-041/042), measures Stage layout dimensions independently of transient transforms (SHW-067), and hides callouts until their first positive stage measurement (SHW-068/069). A CaseWorkbench may supply a visualization-only Focus stage while retaining its App group and sub-view (SHW-070). The default docked Focus and Surface behavior remains supported. Requirements, independent controls and adoption guidance are recorded with the corresponding features.
 
 Version 0.26.004 adds the explicit unquantified executive cause state (SHD-089 to SHD-092). Schema 2.1.0 accepts null only with a substantive bilingual evidence note, prints no invented numeric share and keeps existing numeric documents valid. The semantic validator, rendered field markers and measured gate apply the same note rules. Exact-pin adoption and the complete installed-package gate remain required.
+
+### Pending issue 259: mobile PlotCard region containment
+
+The proposed SHW-075 correction preserves the published mobile body-height clamp but prevents the containing filling figure from shrinking below its complete regions; tall figures use the existing parent scroll owner. SHG-101 adds measured direct-region containment so a large body outside a smaller figure cannot evade G6. Actual released-component browser RED/GREEN, positive normal-flow compatibility and the existing full browser/gate suites remain required. This design checkpoint assigns no release version and does not modify the other active release reservation.
+
+### Issue 269: component-fixture resource qualification
+
+The generic/raw-stylesheet component fixtures serve the installed locked KaTeX stylesheet and font bytes with correct MIME instead of an HTML resource fallback. The approved technical design is in `features/release/fixture-resources-design.md`: one finite known-resource helper, explicit resource refusal with supported SPA navigation retained, loaded FontFace evidence and meaningful old/new plus missing/wrong-MIME controls. SHR-006 binds the actual private HTTP/browser test files. All existing font/layout thresholds, source primitives and the current release reservation remain unchanged. This resource-fidelity correction is independent of the unestablished navigation-timeout cause; plain final qualification and packed-consumer acceptance remain required.
+
+### Issue 272: component-fixture failure ownership
+
+SHR-008 adds private component-fixture ownership protection and bounded failure metadata, described in `features/release/fixture-lifecycle-design.md`. Returned handles remain owned through initialization and paired acquisition. A failure retains its exact identity while every known open page receives one close attempt under a shared 2000 ms administrative wait deadline. A creation that fails before returning a handle is unobservable, not a detected unowned-page count. Pending/rejected closure remains explicit. Optional observer/getter/subscription/sink failures cannot remove a known cleanup obligation or replace the primary error.
+
+Successful constructor/options, operation deadlines, assertions, matrices and close order remain unchanged. Passive metadata uses finite public-fixture categories without payloads, headers or arbitrary error text. This correction neither establishes nor claims to fix the first navigation-timeout cause. Full plain qualification, gate self-test and exact packed/installed consumer acceptance remain required.
+
+SHR-008 final metadata follows idempotent observation disposal and final local-state/clock reads. Observer cleanup loss, incomplete page-closure evidence and clock loss remain distinct; none is a proved page leak. Clock saturation/failure is explicit and requested administrative wait remains finite within [0,2000] ms. Success retains its result and failure-only output without an observer-disposal-completeness claim. The named unit groups cover faulted clocks, teardown ordering and diagnostic-sink loss; full browser/consumer qualification remains required.
+
+SHR-008 retains chronological newest256 evidence using fixed circular slots and fresh event objects, with exact dropped counts and separate bounded snapshots. Frozen primitive classification tables/nonglobal regex preserve WHATWG URL and exact privacy/category semantics. The multiple-wrap FIFO unit and actual corrected-baseline/reference equivalence are separate from the still-required fresh-source performance qualification; no latency cure is inferred from this candidate.
+
+### Coherent 0.26.005 integration: transport and all-context callouts
+
+SHG-110 to SHG-112 bind three original-request native browser controls: complete no-store EOF, valid-JSON declared-length truncation and explicit abort. The development toolchain pins Playwright 1.66.0 with its official Chromium manifest; package license metadata matches the unchanged Apache-2.0 LICENSE. These controls address the separately evidenced transport issue 268 and do not establish the cause of navigation issue 255.
+
+SHG-100 requires three visible anchored callouts in every G21 story matrix context. The Spanish overlap fixture now measures genuine overlap; the separate hidden-Spanish plant retains the inconsistent-width failure. All original controls and deadlines remain. The combined source, full G15, packed-template and exact published-package adoption gates are pending new retained results; historical branch results are not combined-candidate acceptance.
+
+The native transport test uses an explicit Node24 declaration provider rather than incidental ambient types. The selected @types/node 24.19.5 requires TypeScript 5.6 or newer; the locked compiler is 5.9.3. Its MIT-licensed undici-types dependency is locked at 7.24.6 within the official declared range. These are development-only declarations, not executable Node upgrades or an assertion that declaration and Node patch numbers identify the same release. The actually used HTTP/assert/crypto/test/Buffer/process/module APIs are documented for the selected local Node 24.14.1. Full strict-source, native type, build, unit and browser qualification remains required on the successor; the prior missing-declaration failure is retained.
+
+Strict test-graph typing: [requirements](features/strict-typing/requirements.md), [design](features/strict-typing/design.md) and [validation](features/strict-typing/validation.md). Static compilation is distinct from behavioral and release acceptance.

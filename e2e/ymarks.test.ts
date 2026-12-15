@@ -1,3 +1,4 @@
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, type Server } from 'node:http';
@@ -50,7 +51,9 @@ before(async () => {
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   const chartCss = await readFile(new URL('../chart.css', import.meta.url), 'utf8');
   const uplotCss = await readFile(new URL('../node_modules/uplot/dist/uPlot.min.css', import.meta.url), 'utf8');
+  const fixtureAssets = await fixtureResources();
   server = createServer((req, res) => {
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     if (req.url === '/ymarks.js') {
       res.setHeader('Content-Type', 'text/javascript');
       res.end(script.outputFiles[0].text);
@@ -59,6 +62,7 @@ before(async () => {
       res.end(uplotCss + css + chartCss);
     } else {
       const theme = req.url?.includes('dark') ? 'dark' : 'light';
+      if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
       res.setHeader('Content-Type', 'text/html');
       res.end(`<!doctype html><html data-theme="${theme}"><head><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/ymarks.js"></script></body></html>`);
     }

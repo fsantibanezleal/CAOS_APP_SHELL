@@ -1,3 +1,5 @@
+import { withFixturePages } from './fixture-lifecycle';
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, type Server } from 'node:http';
@@ -56,7 +58,9 @@ before(async () => {
     define: { 'process.env.NODE_ENV': '"production"' },
   });
   const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+  const fixtureAssets = await fixtureResources();
   server = createServer((req, res) => {
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     const url = req.url ?? '/';
     const file = /^\/executive\/(pain|situation|proposal)\.svg$/.exec(url);
     if (url === '/executive-view.js') {
@@ -71,6 +75,7 @@ before(async () => {
         res.end(b);
       });
     } else {
+      if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
       res.setHeader('Content-Type', 'text/html');
       res.end('<!doctype html><html lang="en" data-theme="light"><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/executive-view.js"></script></body></html>');
     }
@@ -86,57 +91,59 @@ after(async () => {
 
 const WIDE = ':root, :root[data-theme] { --font-sans: Verdana, "DejaVu Sans", sans-serif !important; }';
 
-test('unquantified cause weights remain explicit and readable without magnitude bars', async () => {
-  for (const width of [390, 1280]) {
-    for (const theme of ['light', 'dark']) {
-      for (const lang of ['en', 'es']) {
-        for (const mode of ['all', 'mixed']) {
-          const page = await browser.newPage({ viewport: { width, height: 900 } });
-          try {
-            await page.goto(`${address}/?weights=${mode}`);
-            await page.evaluate(({ theme, lang }) => {
-              document.documentElement.dataset.theme = theme;
-              (window as any).__setLang(lang);
-            }, { theme, lang });
-            const causes = page.locator('.caos-exec-causes');
-            await causes.waitFor();
-            const unknown = causes.locator('[data-exec-weight="unquantified"]');
-            assert.equal(await unknown.count(), mode === 'all' ? 3 : 2);
-            assert.equal(await unknown.locator('.caos-exec-bar').count(), 0);
-            assert.ok((await unknown.first().innerText()).includes(lang === 'en' ? 'Not quantified' : 'Sin cuantificar'));
-            assert.ok((await unknown.first().ariaSnapshot()).includes(lang === 'en' ? 'Published evidence' : 'La evidencia publicada'));
-            assert.equal(await causes.locator('.caos-exec-bar').count(), mode === 'mixed' ? 1 : 0);
-            const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
-            assert.equal(overflow, false, `${width} ${theme} ${lang} ${mode}`);
-          } finally {
-            await page.close();
+test('unquantified cause weights remain explicit and readable without magnitude bars', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    for (const width of [390, 1280]) {
+      for (const theme of ['light', 'dark']) {
+        for (const lang of ['en', 'es']) {
+          for (const mode of ['all', 'mixed']) {
+            const page = owner.own(await browser.newPage({ viewport: { width, height: 900 } }));
+            {
+              await page.goto(`${address}/?weights=${mode}`);
+              await page.evaluate(({ theme, lang }) => {
+                document.documentElement.dataset.theme = theme;
+                (window as any).__setLang(lang);
+              }, { theme, lang });
+              const causes = page.locator('.caos-exec-causes');
+              await causes.waitFor();
+              const unknown = causes.locator('[data-exec-weight="unquantified"]');
+              assert.equal(await unknown.count(), mode === 'all' ? 3 : 2);
+              assert.equal(await unknown.locator('.caos-exec-bar').count(), 0);
+              assert.ok((await unknown.first().innerText()).includes(lang === 'en' ? 'Not quantified' : 'Sin cuantificar'));
+              assert.ok((await unknown.first().ariaSnapshot()).includes(lang === 'en' ? 'Published evidence' : 'La evidencia publicada'));
+              assert.equal(await causes.locator('.caos-exec-bar').count(), mode === 'mixed' ? 1 : 0);
+              const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+              assert.equal(overflow, false, `${width} ${theme} ${lang} ${mode}`);
+            }
+            await owner.close(page);
           }
         }
       }
     }
-  }
+  });
 });
 
-test('the executive view fits 390, 1280 and 1600 px in both themes and both languages with every label inside its drawing', async () => {
-  for (const width of [390, 1280, 1600]) {
-    for (const theme of ['light', 'dark']) {
-      for (const lang of ['en', 'es']) {
-        for (const wide of [false, true]) {
-          const where = `${width}px ${theme} ${lang}${wide ? ' wide font' : ''}`;
-          const page = await browser.newPage({ viewport: { width, height: 900 } });
-          await page.addInitScript(`try { localStorage.setItem('caos.lang', '${lang}'); } catch (e) {}`);
-          await page.goto(address);
-          await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
-          if (wide) await page.addStyleTag({ content: WIDE });
-          await page.waitForSelector('[data-executive-view] figure svg');
-          const seen: string[] = [];
-          // the four sections are the four sub-tabs: visit each and measure what it shows
-          for (let tab = 0; tab < 5; tab += 1) {
-            const where2 = `${where}, sub-tab ${tab + 1}`;
-            if (tab > 0) await page.locator('[data-exec-tabs] [role="tab"]').nth(tab).click();
-            const expected = [1, 0, 1, 0, 1][tab];
-            await page.waitForFunction((n) => document.querySelectorAll('[data-exec-illustration] svg').length === n, expected);
-            const m = await page.evaluate(`(() => {
+test('the executive view fits 390, 1280 and 1600 px in both themes and both languages with every label inside its drawing', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    for (const width of [390, 1280, 1600]) {
+      for (const theme of ['light', 'dark']) {
+        for (const lang of ['en', 'es']) {
+          for (const wide of [false, true]) {
+            const where = `${width}px ${theme} ${lang}${wide ? ' wide font' : ''}`;
+            const page = owner.own(await browser.newPage({ viewport: { width, height: 900 } }));
+            await page.addInitScript(`try { localStorage.setItem('caos.lang', '${lang}'); } catch (e) {}`);
+            await page.goto(address);
+            await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+            if (wide) await page.addStyleTag({ content: WIDE });
+            await page.waitForSelector('[data-executive-view] figure svg');
+            const seen: string[] = [];
+            // the four sections are the four sub-tabs: visit each and measure what it shows
+            for (let tab = 0; tab < 5; tab += 1) {
+              const where2 = `${where}, sub-tab ${tab + 1}`;
+              if (tab > 0) await page.locator('[data-exec-tabs] [role="tab"]').nth(tab).click();
+              const expected = [1, 0, 1, 0, 1][tab];
+              await page.waitForFunction((n) => document.querySelectorAll('[data-exec-illustration] svg').length === n, expected);
+              const m = await page.evaluate(`(() => {
               const de = document.documentElement;
               const view = document.querySelector('[data-executive-view]');
               const figures = [...document.querySelectorAll('[data-exec-illustration]')].map((f) => {
@@ -155,61 +162,65 @@ test('the executive view fits 390, 1280 and 1600 px in both themes and both lang
               const notes = [...view.querySelectorAll('[data-exec-notes] > li')].map((li) => { const a = li.querySelector('a'); const r = li.getBoundingClientRect(); return { href: a ? a.getAttribute('href') : null, w: r.width, h: r.height, right: r.right }; });
               return { scrollW: de.scrollWidth, innerW: window.innerWidth, valid: view.getAttribute('data-executive-valid'), sections: [...view.querySelectorAll('[data-exec-section]')].map((s) => Number(s.getAttribute('data-exec-section'))), tabs: [...view.querySelectorAll('[data-exec-tabs] [role="tab"]')].map((t) => t.getAttribute('aria-selected')), notes, figures };
             })()`) as { scrollW: number; innerW: number; valid: string; sections: number[]; tabs: string[]; notes: Array<{ href: string | null; w: number; h: number; right: number }>; figures: Array<{ name: string; w: number; h: number; col: number; bad: string[]; langs: string[]; img: number }> };
-            assert.equal(m.valid, 'true', where2);
-            assert.deepEqual(m.sections, [tab + 1], `${where2}: one section at a time, in its own sub-tab`);
-            assert.deepEqual(m.tabs, [0, 1, 2, 3, 4].map((i) => String(i === tab)), `${where2}: the selected sub-tab`);
-            assert.ok(m.scrollW <= m.innerW, `${where2}: the page scrolls sideways (${m.scrollW} > ${m.innerW})`);
-            assert.equal(m.notes.length, 7, `${where2}: the source notes stay visible`);
-            for (const n of m.notes) assert.ok(n.href?.startsWith('https://') && n.h > 0 && n.right <= m.innerW, `${where2}: a source note is a visible https link inside the column`);
-            for (const f of m.figures) {
-              seen.push(f.name);
-              assert.deepEqual(f.bad, [], `${where2}: ${f.name} has labels outside its drawing`);
-              assert.ok(f.w <= f.col + 1 && f.w > 200, `${where2}: ${f.name} is ${f.w}px in a ${f.col}px column`);
-              assert.deepEqual(f.langs, [lang], `${where2}: ${f.name} shows labels of ${f.langs.join(',')}`);
-              assert.equal(f.img, 0, `${where2}: an img tag`);
+              assert.equal(m.valid, 'true', where2);
+              assert.deepEqual(m.sections, [tab + 1], `${where2}: one section at a time, in its own sub-tab`);
+              assert.deepEqual(m.tabs, [0, 1, 2, 3, 4].map((i) => String(i === tab)), `${where2}: the selected sub-tab`);
+              assert.ok(m.scrollW <= m.innerW, `${where2}: the page scrolls sideways (${m.scrollW} > ${m.innerW})`);
+              assert.equal(m.notes.length, 7, `${where2}: the source notes stay visible`);
+              for (const n of m.notes) assert.ok(n.href?.startsWith('https://') && n.h > 0 && n.right <= m.innerW, `${where2}: a source note is a visible https link inside the column`);
+              for (const f of m.figures) {
+                seen.push(f.name);
+                assert.deepEqual(f.bad, [], `${where2}: ${f.name} has labels outside its drawing`);
+                assert.ok(f.w <= f.col + 1 && f.w > 200, `${where2}: ${f.name} is ${f.w}px in a ${f.col}px column`);
+                assert.deepEqual(f.langs, [lang], `${where2}: ${f.name} shows labels of ${f.langs.join(',')}`);
+                assert.equal(f.img, 0, `${where2}: an img tag`);
+              }
             }
+            assert.deepEqual(seen, ['pain', 'situation', 'proposal'], where);
+            await owner.close(page);
           }
-          assert.deepEqual(seen, ['pain', 'situation', 'proposal'], where);
-          await page.close();
         }
       }
     }
-  }
-});
-
-test('the five sub-tabs are reachable by keyboard and the source notes stay visible', async () => {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.goto(address);
-  await page.waitForSelector('[data-exec-tabs] [role="tab"]');
-  const tabs = page.locator('[data-exec-tabs] [role="tab"]');
-  assert.equal(await tabs.count(), 5);
-  const selected = async () => page.evaluate(() => [...document.querySelectorAll('[data-exec-tabs] [role="tab"]')].findIndex((t) => t.getAttribute('aria-selected') === 'true'));
-  const section = async () => page.evaluate(() => [...document.querySelectorAll('[data-exec-section]')].map((s) => s.getAttribute('data-exec-section')).join(','));
-  assert.equal(await selected(), 0);
-  await tabs.nth(0).focus();
-  const steps: Array<[string, number]> = [['ArrowRight', 1], ['ArrowRight', 2], ['ArrowRight', 3], ['ArrowRight', 4], ['ArrowRight', 0], ['End', 4], ['Home', 0], ['ArrowLeft', 4]];
-  for (const [key, want] of steps) {
-    await page.keyboard.press(key);
-    assert.equal(await selected(), want, `${key} selects sub-tab ${want + 1}`);
-    assert.equal(await section(), String(want + 1), `${key} shows section ${want + 1} alone`);
-    assert.equal(await page.locator('[data-exec-notes] > li a[href^="https://"]').count(), 7, `${key}: the notes are still there`);
-  }
-  // the rendered tab row is one row (ADR-0071 rule 4) at the narrowest width
-  await page.setViewportSize({ width: 390, height: 900 });
-  const rows = await page.evaluate(() => {
-    const tops = [...document.querySelectorAll('[data-exec-tabs] [role="tab"]')].map((t) => Math.round(t.getBoundingClientRect().top)).filter((v, i, a) => a.indexOf(v) === i);
-    return tops.length;
   });
-  assert.equal(rows, 1, 'the sub-tab row is one row at 390 px');
-  await page.close();
 });
 
-test('the lede and every part of the executive view take the full width of the document column at 1280 and 1600 px', async () => {
-  for (const width of [1280, 1600]) {
-    const page = await browser.newPage({ viewport: { width, height: 900 } });
+test('the five sub-tabs are reachable by keyboard and the source notes stay visible', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const page = owner.own(await browser.newPage({ viewport: { width: 1280, height: 900 } }));
     await page.goto(address);
-    await page.waitForSelector('[data-executive-view] figure svg');
-    const read = `(() => {
+    await page.waitForSelector('[data-exec-tabs] [role="tab"]');
+    const tabs = page.locator('[data-exec-tabs] [role="tab"]');
+    assert.equal(await tabs.count(), 5);
+    const selected = async () => page.evaluate(() => [...document.querySelectorAll('[data-exec-tabs] [role="tab"]')].findIndex((t) => t.getAttribute('aria-selected') === 'true'));
+    const section = async () => page.evaluate(() => [...document.querySelectorAll('[data-exec-section]')].map((s) => s.getAttribute('data-exec-section')).join(','));
+    assert.equal(await selected(), 0);
+    await tabs.nth(0).focus();
+    const steps: Array<[string, number]> = [['ArrowRight', 1], ['ArrowRight', 2], ['ArrowRight', 3], ['ArrowRight', 4], ['ArrowRight', 0], ['End', 4], ['Home', 0], ['ArrowLeft', 4]];
+    for (const [key, want] of steps) {
+      await page.keyboard.press(key);
+      assert.equal(await selected(), want, `${key} selects sub-tab ${want + 1}`);
+      assert.equal(await section(), String(want + 1), `${key} shows section ${want + 1} alone`);
+      assert.equal(await page.locator('[data-exec-notes] > li a[href^="https://"]').count(), 7, `${key}: the notes are still there`);
+    }
+    // the rendered tab row is one row (ADR-0071 rule 4) at the narrowest width
+    await page.setViewportSize({ width: 390, height: 900 });
+    const rows = await page.evaluate(() => {
+      const tops = [...document.querySelectorAll('[data-exec-tabs] [role="tab"]')].map((t) => Math.round(t.getBoundingClientRect().top)).filter((v, i, a) => a.indexOf(v) === i);
+      return tops.length;
+    });
+    assert.equal(rows, 1, 'the sub-tab row is one row at 390 px');
+    await owner.close(page);
+  });
+});
+
+test('the lede and every part of the executive view take the full width of the document column at 1280 and 1600 px', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    for (const width of [1280, 1600]) {
+      const page = owner.own(await browser.newPage({ viewport: { width, height: 900 } }));
+      await page.goto(address);
+      await page.waitForSelector('[data-executive-view] figure svg');
+      const read = `(() => {
       const pb = document.querySelector('.page-body');
       const cs = getComputedStyle(pb);
       const column = pb.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
@@ -224,27 +235,29 @@ test('the lede and every part of the executive view take the full width of the d
       }
       return { column, lede: w(lede), parts: parts.filter(([, e]) => e).map(([name, e]) => [name, w(e)]) };
     })()`;
-    const first = (await page.evaluate(read)) as { column: number; lede: number; parts: Array<[string, number]> };
-    assert.ok(first.lede >= first.column - 1, `${width}px: the lede is ${first.lede}px in a ${first.column}px column`);
-    const seen: string[] = [];
-    for (let tab = 0; tab < 5; tab += 1) {
-      if (tab > 0) await page.locator('[data-exec-tabs] [role="tab"]').nth(tab).click();
-      const m = (await page.evaluate(read)) as { column: number; lede: number; parts: Array<[string, number]> };
-      for (const [name, got] of m.parts) {
-        seen.push(name);
-        assert.ok(got >= m.column - 1, `${width}px, sub-tab ${tab + 1}: ${name} is ${got}px in a ${m.column}px column`);
+      const first = (await page.evaluate(read)) as { column: number; lede: number; parts: Array<[string, number]> };
+      assert.ok(first.lede >= first.column - 1, `${width}px: the lede is ${first.lede}px in a ${first.column}px column`);
+      const seen: string[] = [];
+      for (let tab = 0; tab < 5; tab += 1) {
+        if (tab > 0) await page.locator('[data-exec-tabs] [role="tab"]').nth(tab).click();
+        const m = (await page.evaluate(read)) as { column: number; lede: number; parts: Array<[string, number]> };
+        for (const [name, got] of m.parts) {
+          seen.push(name);
+          assert.ok(got >= m.column - 1, `${width}px, sub-tab ${tab + 1}: ${name} is ${got}px in a ${m.column}px column`);
+        }
       }
+      assert.ok(seen.some((n) => n.includes('ul.')) && seen.some((n) => n.includes('figure.')) && seen.some((n) => n.includes('p.caos-exec-key')) && seen.some((n) => n.includes('ol.')), `${width}px: the lists, the figures, the key messages and the actions were measured`);
+      await owner.close(page);
     }
-    assert.ok(seen.some((n) => n.includes('ul.')) && seen.some((n) => n.includes('figure.')) && seen.some((n) => n.includes('p.caos-exec-key')) && seen.some((n) => n.includes('ol.')), `${width}px: the lists, the figures, the key messages and the actions were measured`);
-    await page.close();
-  }
+  });
 });
 
-test('a source note with a long URL wraps inside the column at 390 px (BL-053)', async () => {
-  const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
-  await page.goto(address);
-  await page.waitForSelector('[data-executive-view] .caos-exec-notes li');
-  const m = await page.evaluate(`(() => {
+test('a source note with a long URL wraps inside the column at 390 px (BL-053)', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const page = owner.own(await browser.newPage({ viewport: { width: 390, height: 900 } }));
+    await page.goto(address);
+    await page.waitForSelector('[data-executive-view] .caos-exec-notes li');
+    const m = await page.evaluate(`(() => {
     const ol = document.querySelector('[data-executive-view] .caos-exec-notes');
     const li = document.createElement('li');
     const a = document.createElement('a');
@@ -255,44 +268,49 @@ test('a source note with a long URL wraps inside the column at 390 px (BL-053)',
     const de = document.documentElement;
     return { scrollW: de.scrollWidth, innerW: window.innerWidth, noteW: li.getBoundingClientRect().right };
   })()`) as { scrollW: number; innerW: number; noteW: number };
-  assert.ok(m.scrollW <= m.innerW, `the page scrolls sideways (${m.scrollW} > ${m.innerW}) with a long URL in a source note`);
-  assert.ok(m.noteW <= m.innerW, `the note ends at ${m.noteW} px past ${m.innerW}`);
-  await page.close();
-});
-
-test('every figure of the executive view stays on one line at 390 px, as "35%" in "Where it comes from" (shell 0.14.2)', async () => {
-  // the cause row is a flex row whose label may wrap anywhere; its value must not: it broke into "3", "5", "%" at phone width
-  for (const lang of ['en', 'es']) {
-    const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
-    await page.addInitScript(`try { localStorage.setItem('caos.lang', '${lang}'); } catch (e) {}`);
-    await page.goto(address);
-    await page.waitForSelector('[data-executive-view] .caos-exec-value');
-    const broken = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('[data-executive-view] .caos-exec-value')]
-        .filter((el) => el.offsetParent !== null)
-        .map((el) => {
-          // the line boxes of the value's text: one top per line (the box itself may stretch to the row's height)
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
-          return { text: el.textContent ?? '', lines: tops.size };
-        })
-        .filter((v) => v.lines > 1));
-    assert.deepEqual(broken, [], `${lang}: values on more than one line: ${JSON.stringify(broken)}`);
-    await page.close();
-  }
-});
-
-test('an invalid data file shows its error in the browser and no section', async () => {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  await page.route('**/executive-view.js', async (route) => {
-    const r = await route.fetch();
-    await route.fulfill({ response: r, body: (await r.text()).replace(/\bkey_statement:\s*\{/, 'key_statement_x: {') });
+    assert.ok(m.scrollW <= m.innerW, `the page scrolls sideways (${m.scrollW} > ${m.innerW}) with a long URL in a source note`);
+    assert.ok(m.noteW <= m.innerW, `the note ends at ${m.noteW} px past ${m.innerW}`);
+    await owner.close(page);
   });
-  await page.goto(address);
-  await page.waitForSelector('[data-executive-view]');
-  assert.equal(await page.getAttribute('[data-executive-view]', 'data-executive-valid'), 'false');
-  assert.ok((await page.textContent('[data-executive-view]'))?.includes('key_statement'));
-  assert.equal(await page.locator('[data-exec-section]').count(), 0);
-  await page.close();
+});
+
+test('every figure of the executive view stays on one line at 390 px, as "35%" in "Where it comes from" (shell 0.14.2)', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    // the cause row is a flex row whose label may wrap anywhere; its value must not: it broke into "3", "5", "%" at phone width
+    for (const lang of ['en', 'es']) {
+      const page = owner.own(await browser.newPage({ viewport: { width: 390, height: 900 } }));
+      await page.addInitScript(`try { localStorage.setItem('caos.lang', '${lang}'); } catch (e) {}`);
+      await page.goto(address);
+      await page.waitForSelector('[data-executive-view] .caos-exec-value');
+      const broken = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-executive-view] .caos-exec-value')]
+          .filter((el) => el.offsetParent !== null)
+          .map((el) => {
+            // the line boxes of the value's text: one top per line (the box itself may stretch to the row's height)
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+            return { text: el.textContent ?? '', lines: tops.size };
+          })
+          .filter((v) => v.lines > 1));
+      assert.deepEqual(broken, [], `${lang}: values on more than one line: ${JSON.stringify(broken)}`);
+      await owner.close(page);
+    }
+  });
+});
+
+test('an invalid data file shows its error in the browser and no section', async (t) => {
+  return withFixturePages({ origin: address, diagnostic: message => t.diagnostic(message) }, async (owner) => {
+    const page = owner.own(await browser.newPage({ viewport: { width: 1280, height: 800 } }));
+    await page.route('**/executive-view.js', async (route) => {
+      const r = await route.fetch();
+      await route.fulfill({ response: r, body: (await r.text()).replace(/\bkey_statement:\s*\{/, 'key_statement_x: {') });
+    });
+    await page.goto(address);
+    await page.waitForSelector('[data-executive-view]');
+    assert.equal(await page.getAttribute('[data-executive-view]', 'data-executive-valid'), 'false');
+    assert.ok((await page.textContent('[data-executive-view]'))?.includes('key_statement'));
+    assert.equal(await page.locator('[data-exec-section]').count(), 0);
+    await owner.close(page);
+  });
 });

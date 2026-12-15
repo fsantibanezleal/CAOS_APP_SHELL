@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { DOC_AREAS } from '../src/content/DocPage.tsx';
+import type { DocPageFacts, DocSectionFacts } from '../gate/areas.mjs';
 import { COMMON_FLOORS, DOC_ROUTES, PAGES, REASON_MIN, describeRule, docFloorFailures, failedRules, parseWaivers, waivable } from '../gate/areas.mjs';
 
 /** The area table of the gate (gate/areas.mjs, ADR-0017 section 2.1) and what it does with the facts a page shows. */
@@ -54,8 +55,8 @@ test('the waiver parser splits entries and keeps the reason; the executive view 
   assert.equal(REASON_MIN, 12);
 });
 
-const section = (o: object) => ({ title: 'S', area: null, kind: null, topic: '', topicKey: '', view: null, dense: 0, equations: 0, figures: 0, callouts: 0, honest: 0, strong: 0, glossary: 0, steps: 0, tables: 0, codes: 0, charts: 0, controls: 0, refs: 1, stats: 0, rows: 0, rowsNoStat: 0, items: 0, thinItems: 0, qa: 0, ...o });
-const state = (o: object) => ({ ledeWords: 40, waiver: null, topics: [{ label: '', key: '', head: null }], views: [], view: null, viewEquations: 0, viewGlossaries: 0, sections: [], figures: [], equations: [], ...o });
+const section = (o: Partial<DocSectionFacts>): DocSectionFacts => ({ title: 'S', area: null, kind: null, topic: '', topicKey: '', view: null, dense: 0, equations: 0, figures: 0, callouts: 0, honest: 0, strong: 0, glossary: 0, steps: 0, tables: 0, codes: 0, charts: 0, controls: 0, refs: 1, stats: 0, rows: 0, rowsNoStat: 0, items: 0, thinItems: 0, qa: 0, ...o });
+const state = (o: Partial<DocPageFacts>): DocPageFacts => ({ ledeWords: 40, waiver: null, topics: [{ label: '', key: '', head: null }], views: [], view: null, viewEquations: 0, viewGlossaries: 0, sections: [], figures: [], equations: [], ...o });
 
 test('docFloorFailures: an empty section that declares an area fails, and a page of five plain sections has no area', () => {
   const r = docFloorFailures({ route: '/benchmark', lang: 'en', expectedTopics: 1, states: [state({ sections: [section({ area: 'results' })] })] });
@@ -100,10 +101,10 @@ test('the waiver reason is judged on its letters and digits in two words', () =>
 test('docFloorFailures: a section is judged on what it held across every state it was seen in', () => {
   // one engine section whose content sits in two sub-tabs: paragraphs and equations in the first, a code block in the second
   const topic = { label: 'Core > Engine', key: 'core/engine' };
-  const one = (o: object) => section({ area: 'engine', topic: topic.label, topicKey: topic.key, view: 'core', ...o });
+  const one = (o: Partial<DocSectionFacts>) => section({ area: 'engine', topic: topic.label, topicKey: topic.key, view: 'core', ...o });
   const steps = one({ dense: 2, denseKeys: ['a', 'b'], equations: 2, equationKeys: ['e1', 'e2'], callouts: 1, calloutKeys: ['note|n'] });
   const consts = one({ codes: 1 });
-  const at = (sections: object[]) => state({ topics: [{ label: topic.label, key: topic.key, head: 'core' }], sections });
+  const at = (sections: DocSectionFacts[]) => state({ topics: [{ label: topic.label, key: topic.key, head: 'core' }], sections });
   const merged = docFloorFailures({ route: '/implementation', lang: 'en', expectedTopics: 1, states: [at([steps]), at([consts])] });
   assert.ok(!merged.failures.some((f) => /engine area/.test(f.message)), JSON.stringify(merged.failures));
   // the last state alone would fail it; the first alone passes the engine rule

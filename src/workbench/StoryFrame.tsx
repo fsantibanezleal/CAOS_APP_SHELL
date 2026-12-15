@@ -52,15 +52,33 @@ export function StoryFrame({ steps, activeId, onStepChange, onExit, labels = {},
   const copy = useMemo(() => ({ ...DEFAULT_LABELS, ...labels }), [labels]);
   const stepper = useRef<HTMLElement | null>(null);
 
-  // The step row scrolls on x when its steps do not fit (a phone shows each verb whole, review m4 of 0.23.2): the active
-  // step is brought inside the row whenever it changes, by keyboard, autoplay or a deep link. Only the row scrolls.
+  // The phone step row is paged one complete tab at a time; desktop retains its minimal reveal behavior. Resize and
+  // font changes can alter the active tab's position, so keep its leading edge aligned without scrolling the document.
   useEffect(() => {
     const row = stepper.current;
     const link = row?.querySelector<HTMLElement>('[aria-current="step"]');
     if (!row || !link) return;
-    const r = row.getBoundingClientRect(), l = link.getBoundingClientRect();
-    if (l.left < r.left) row.scrollLeft -= r.left - l.left;
-    else if (l.right > r.right) row.scrollLeft += Math.min(l.right - r.right, l.left - r.left);
+    let mounted = true;
+    const alignActive = () => {
+      if (!mounted) return;
+      const r = row.getBoundingClientRect(), l = link.getBoundingClientRect();
+      const offset = l.left - r.left;
+      if (window.matchMedia('(max-width: 760px)').matches) {
+        if (Math.abs(offset) > 0.5) row.scrollLeft += offset;
+      } else if (l.left < r.left) row.scrollLeft -= r.left - l.left;
+      else if (l.right > r.right) row.scrollLeft += Math.min(l.right - r.right, l.left - r.left);
+    };
+    const resize = new ResizeObserver(alignActive);
+    resize.observe(row);
+    resize.observe(link);
+    document.fonts.addEventListener('loadingdone', alignActive);
+    alignActive();
+    void document.fonts.ready.then(alignActive);
+    return () => {
+      mounted = false;
+      resize.disconnect();
+      document.fonts.removeEventListener('loadingdone', alignActive);
+    };
   }, [activeId]);
 
   useEffect(() => {

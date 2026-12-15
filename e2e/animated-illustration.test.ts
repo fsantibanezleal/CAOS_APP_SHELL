@@ -92,7 +92,9 @@ test('an animated illustration keeps its labels in the language and its colours 
     const m = await page.evaluate(() => {
       const svg = document.querySelector('[data-exec-illustration="pain"] svg') as SVGSVGElement;
       const texts = [...svg.querySelectorAll('text')].filter((t) => getComputedStyle(t).display !== 'none');
-      const animated = document.getAnimations().filter((a) => a.effect && a.effect.target && svg.contains(a.effect.target as Node)).length;
+      // A generic AnimationEffect may have no target; retain the existing optional-property predicate.
+      type TargetedEffect = AnimationEffect & Partial<Pick<KeyframeEffect, 'target'>>;
+      const animated = document.getAnimations().filter((a) => a.effect && (a.effect as TargetedEffect).target && svg.contains((a.effect as TargetedEffect).target as Node)).length;
       return { n: texts.length, langs: [...new Set(texts.map((t) => t.getAttribute('data-lang')))], w: svg.getBoundingClientRect().width, doc: document.documentElement.scrollWidth <= innerWidth, animated };
     });
     assert.ok(m.animated > 0, `${theme}: the illustration is animated (${m.animated} animation(s))`);

@@ -27,20 +27,22 @@ jobs:
       - name: Build the distributable (tsup)
         run: npm run build
       - name: Unit and contract tests (node test runner, seconds, no browser)
-        run: npm test
+        env:
+          CAOS_TEMP_ROOT: ${{ runner.temp }}/caos-shell-unit
+        run: |
+          mkdir -p "$CAOS_TEMP_ROOT"
+          npm test
 
   browser:
-    # The browser suites: the shell's components in a real browser (e2e/), and the gate's self-test (G15): the clean
-    # fixture passes the full matrix and every planted defect fails the check that owns it. A gate that cannot fail on
-    # its plant agrees with a broken app, so the gate is released only when this job is green.
-    # It runs on main (once per release) and by hand, never on develop: about 50 minutes a run since 0.19.0 (the gate
-    # proves itself with 247 plants, G20 driving every chart; 0.18.0 took about 17), and CI minutes are paid
-    # (Felipe, 2026-10-15). Every release runs both suites on the device first (npm run test:browser, npm run test:gate).
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    # The complete component browser suite and G15 remain required locally before every release
+    # (npm run test:browser and npm run test:gate), alongside the full packed-consumer acceptance.
+    # Paid browser CI runs only as explicitly requested manual diagnostics; automatic trunk CI stays cheap.
+    # A manual CI result does not replace the required local release qualification.
+    if: github.event_name == 'workflow_dispatch'
     # Ubuntu 26's apt mirrors failed DNS resolution twice while Playwright installed system dependencies.
     # Pin the browser job to the qualified 24.04 runner; the other jobs remain on ubuntu-latest.
     runs-on: ubuntu-24.04
-    # G15 takes about 53 minutes; setup and build precede it on main.
+    # Preserve the complete browser/G15 diagnostic budget; this job is never automatic.
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -54,9 +56,17 @@ jobs:
       - name: Build the distributable (tsup)
         run: npm run build
       - name: Components in a real browser
-        run: npm run test:browser
+        env:
+          CAOS_TEMP_ROOT: ${{ runner.temp }}/caos-shell-browser
+        run: |
+          mkdir -p "$CAOS_TEMP_ROOT"
+          npm run test:browser
       - name: The gate proves itself (G15)
-        run: npm run test:gate
+        env:
+          CAOS_TEMP_ROOT: ${{ runner.temp }}/caos-shell-g15
+        run: |
+          mkdir -p "$CAOS_TEMP_ROOT"
+          npm run test:gate
 
   guards:
     runs-on: ubuntu-latest

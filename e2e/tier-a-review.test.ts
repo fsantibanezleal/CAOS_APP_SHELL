@@ -191,19 +191,19 @@ test('M4: a wheel that cannot change the range reaches the page (zoom out at the
     assert.equal(await page.evaluate(`document.activeElement.hasAttribute('data-chart-focus')`), true);
     await page.mouse.wheel(0, 500);
     await page.waitForTimeout(250);
-    assert.ok((await page.evaluate(`window.scrollY`)) > 0, 'the page scrolled: zoom out at the full range changes nothing');
+    assert.ok((await page.evaluate<number>(`window.scrollY`)) > 0, 'the page scrolled: zoom out at the full range changes nothing');
     assert.equal(await zoomed(page), false);
     // at the least span a wheel up (zoom in) cannot zoom further: it scrolls the page back up
     await page.evaluate(`window.scrollTo(0, 0)`);
     for (let i = 0; i < 40; i++) await page.keyboard.press('+');
     await page.evaluate(`window.scrollTo(0, 150)`);
     await page.waitForTimeout(100);
-    const before = await page.evaluate(`window.scrollY`);
+    const before = await page.evaluate<number>(`window.scrollY`);
     const at = await page.locator('.u-over').boundingBox();
     await page.mouse.move(at!.x + at!.width / 2, Math.min(at!.y + at!.height - 5, 600));
     for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -120);
     await page.waitForTimeout(250);
-    assert.ok((await page.evaluate(`window.scrollY`)) < before, 'the page scrolled up: zoom in at the least span changes nothing');
+    assert.ok((await page.evaluate<number>(`window.scrollY`)) < before, 'the page scrolled up: zoom in at the least span changes nothing');
   } finally {
     await page.close();
   }
@@ -217,7 +217,7 @@ test('M4: a 150vh filling chart, focused by a click, can be scrolled past with t
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 3);
       for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 200);
       await page.waitForTimeout(250);
-      assert.ok((await page.evaluate(`window.scrollY`)) > 100, `${form}: scrolled ${await page.evaluate(`window.scrollY`)}`);
+      assert.ok((await page.evaluate<number>(`window.scrollY`)) > 100, `${form}: scrolled ${await page.evaluate<number>(`window.scrollY`)}`);
     } finally {
       await page.close();
     }

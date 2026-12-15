@@ -471,7 +471,7 @@ const LONG_VARIANTS = [
 
 // -------------------------------------------------------------------------------------------------- the views
 function LiveValues({ sim }: { sim: Sim }) {
-  const { stateKey } = useWorkbenchState();
+  const { stateKey } = useWorkbenchState()!;
   return (
     <Readout
       title={{ en: 'Live values', es: 'Valores en vivo' }}
@@ -488,7 +488,7 @@ function LiveValues({ sim }: { sim: Sim }) {
 }
 
 function ModelView({ sim }: { sim: Sim }) {
-  const { stateKey } = useWorkbenchState();
+  const { stateKey } = useWorkbenchState()!;
   const frozen = useRef(stateKey);
   const key = PLANT === 'stuck-view' ? frozen.current : stateKey;
   return (
@@ -632,7 +632,7 @@ function FoldSpacer() {
 
 function ValidationView({ sim, focusOn }: { sim: Sim; focusOn?: boolean }) {
   const lang = useShellLang();
-  const { stateKey } = useWorkbenchState();
+  const { stateKey } = useWorkbenchState()!;
   const rows = [10, 30, 60, 90, 120].filter((d) => d < sim.t.length);
   return (
     <SubTabs
@@ -842,7 +842,7 @@ function ValidationView({ sim, focusOn }: { sim: Sim; focusOn?: boolean }) {
 /** The bar forms of 0.19.0 (D16-21): a bridge from one total to another through signed steps (floating bars, the totals as dots on an axis that does
  * not start at zero) and the provision of three segments under three regimes (grouped bars with a legend). */
 function BarFormsView() {
-  const { stateKey } = useWorkbenchState();
+  const { stateKey } = useWorkbenchState()!;
   const lang = useShellLang();
   const bridge = [
     { id: 'open', label: { en: 'Opening', es: 'Apertura' }, value: 120, span: [120, 120] as [number, number], tone: 'accent' as const },
@@ -947,7 +947,7 @@ function BarFormsView() {
  * line, measured points on their own x, and marks that keep apart on a log axis. A synthetic size distribution (Rosin-Rammler). */
 function FormsView() {
   const lang = useShellLang();
-  const { stateKey } = useWorkbenchState();
+  const { stateKey } = useWorkbenchState()!;
   const [level, setLevel] = useState(50);
   const [limit, setLimit] = useState(80);
   const sizes = useMemo(() => [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10], []);
@@ -990,7 +990,7 @@ function FormsView() {
  * a key that solos one of five crossing lines, and a zero line with no label beside a labelled level. The plant
  * `named-ticks-repeat` gives two neighbouring ticks the same name and `named-ticks-far` gives the first and the last the same name (A, B, A); the gate's repeated-label check (G6) fails both. */
 function CategoriesView() {
-  const { stateKey } = useWorkbenchState();
+  const { stateKey } = useWorkbenchState()!;
   const names = PLANT === 'named-ticks-repeat' ? ['random', 'deduplicated', 'deduplicated'] : PLANT === 'named-ticks-far' ? ['random', 'deduplicated', 'random'] : ['random', 'deduplicated', 'site held out'];
   const spanish = PLANT === 'named-ticks-repeat' ? ['aleatorio', 'deduplicado', 'deduplicado'] : PLANT === 'named-ticks-far' ? ['aleatorio', 'deduplicado', 'aleatorio'] : ['aleatorio', 'deduplicado', 'sitio retenido'];
   const protocols = [
@@ -1080,7 +1080,7 @@ function PendingView() {
 
 function CompareView({ peaks }: { peaks: { id: string; label: string; peak: number }[] }) {
   return (
-    <PlotCard fill title={{ en: 'Peak infected by variant', es: 'Pico de infectados por variante' }} lane="live" provenance="synthetic" dataKey={useWorkbenchState().stateKey}>
+    <PlotCard fill title={{ en: 'Peak infected by variant', es: 'Pico de infectados por variante' }} lane="live" provenance="synthetic" dataKey={useWorkbenchState()!.stateKey}>
       <BarChart
         title={{ en: 'Peak infected by variant', es: 'Pico de infectados por variante' }}
         zoomOff={PLANT === 'zoom-off-unexplained' ? 'no' : undefined}
@@ -1707,7 +1707,7 @@ function ModePlants() {
 
 function ShowcaseInstrument() {
   const scene = useLinkedItem('mill', 'scene');
-  const panel = useLinkedItem('mill', 'panel');
+  useLinkedItem('mill', 'panel');
   const cursor = useLinkedCursor();
   // the product formats each value in the reader's language (a Spanish page writes a decimal comma, G11)
   const lang = useShellLang();

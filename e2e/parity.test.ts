@@ -1,3 +1,4 @@
+import { fixtureResources, fixtureNavigation, fixtureNotFound, rejectFixtureMethod } from './fixture-resources';
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, type Server } from 'node:http';
@@ -54,7 +55,9 @@ before(async () => {
   const chartCss = await readFile(new URL('../chart.css', import.meta.url), 'utf8');
   // uPlot's own stylesheet places the canvas under its event layer; a product's bundle carries it
   const uplotCss = await readFile(new URL('../node_modules/uplot/dist/uPlot.min.css', import.meta.url), 'utf8');
+  const fixtureAssets = await fixtureResources();
   server = createServer((req, res) => {
+    if (rejectFixtureMethod(req, res) || fixtureAssets.serve(req, res)) return;
     if (req.url === '/parity.js') {
       res.setHeader('Content-Type', 'text/javascript');
       res.end(script.outputFiles[0].text);
@@ -62,6 +65,7 @@ before(async () => {
       res.setHeader('Content-Type', 'text/css');
       res.end(uplotCss + css + chartCss);
     } else {
+      if (!fixtureNavigation(req)) { fixtureNotFound(res); return; }
       res.setHeader('Content-Type', 'text/html');
       res.end('<!doctype html><html data-theme="light"><head><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/parity.js"></script></body></html>');
     }
@@ -113,7 +117,7 @@ test('a parity plot names and picks the point nearest the pointer in the plane, 
         let hits = 0;
         for (let x = x0; x < x1; x += 2) {
           for (let dy = -1; dy <= 1; dy++) {
-            const [red, green, blue, alpha] = ctx.getImageData(Math.round((x - r.left) * k), Math.round((y + dy - r.top) * k), 1, 1).data;
+            const [red, _green, blue, alpha] = ctx.getImageData(Math.round((x - r.left) * k), Math.round((y + dy - r.top) * k), 1, 1).data;
             // the warn tone (#946300 in the light theme): red well above blue
             if (alpha > 0 && red > blue + 60 && red > 100) hits++;
           }

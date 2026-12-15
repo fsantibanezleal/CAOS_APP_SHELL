@@ -1,5 +1,13 @@
 # Validation: workbench and showcase primitives
 
+## SHW-076 phone StoryFrame navigation
+
+The 0.26.5 packed-template capture at 390 × 844 showed the active second tab fully in view while the first tab's verb began at x = −50 CSS px inside a 350 px scrollport (`scrollLeft = 70`). The stepper was horizontally scrollable, but this state exposed an incomplete label as though it were readable content. The active tab changed by direct route, and an independent same-origin browser measurement reproduced the crop.
+
+The chosen correction is one full-scrollport-width tab per snap position below the phone breakpoint. The existing Previous and Next controls remain the explicit route affordance; the tab row keeps all deep links and keyboard access. Native captures then exposed that the three action buttons also exceeded the 280 px content width on a 320 px phone, so the controls now wrap and the gate checks each button against the viewport. A compact multi-row tab grid is rejected because a six-step Spanish story would add variable-height rows and consume a larger fraction of the short phone viewport. Shrinking every tab to fit one row is rejected because it reduces label readability and still cannot fit six localized labels at 320 px. Separate scroll buttons duplicate the existing step navigation and add focus targets without exposing additional step information.
+
+The browser test exercises 3-step and 6-step stories at 320, 360, 390, 430 and 520 CSS px, in English/Spanish and light/dark. For every active step reached by pointer and keyboard, the test measures the actual tab and text fragments against the scrollport: the active tab and full verb fit; every other tab is wholly visible or wholly outside, never text-clipped at an edge; snapping does not scroll the document; the route/`aria-current` state agrees; and every action control remains inside the viewport. Include long localized verbs and keyboard focus at both ends. Recheck desktop/tablet navigation and existing SHW-062 behavior unchanged.
+
 ## SHW-064 to SHW-066, SHC-104, SHC-105, SHN-010 and SHG-092 to SHG-094: eight open known defects and the G21 tolerance (0.26.0)
 
 Each row has a test that fails on 0.25.0 (the 0.25.0 source with the 0.26.0 tests, run in a copy of tag v0.25.000) for the reason the product found.
@@ -59,7 +67,15 @@ crosses two leaders (the third card sits centred under the first row while its a
 
 ## Focus rail and stage measurement
 
+- SHW-071. Compose the real contained AppShell, an immersive StoryFrame and a measured Stage drawing with 23 evidence controls. At 761, 768, 900, 901 and 1280 px, require the story, drawing and x-axis to fit the viewport and the evidence panel to scroll independently to its last control without scrolling the document. At 390 and 760 px, retain the requested phone stage floor and ordinary story document flow. A nonimmersive document independently retains its existing scrolling at every tested width. Both tests cover English, Spanish and both themes.
+
 - SHF-041, SHF-042, SHW-067. A `CaseWorkbench` opens Focus on a plotted response by its visible entry button at 1280 × 800, 1600 × 900 and 390 × 560. In desktop Focus, the test measures the response SVG itself against the 80% floor. The English and Spanish disclosures use the same rail, keep the plotted dimensions steady and let a keyboard edit change the plotted path. The short phone case scrolls the rail to a final control and keeps the page fixed. Reopening retains the control's local state. Escape returns focus and the edited case and values to the App. The standard docked workbench and SurfacePage Focus suites exercise default compatibility.
 - SHW-070. With the App left on Context and a non-default sub-view, supply a separate visualization stage to Focus. Verify the stage displays that visualization, the query and selected group remain unchanged while focused, and exit returns to the original App content and sub-view.
 - SHW-068. A Stage mounts under a scale and translation and resizes while its ancestor remains scaled. The test checks the untransformed layout size, the actual SVG `viewBox`, and subpixel rounding after the transform is removed. The previous observer read 431 × 265 in a layout that rounds to 434 × 266, and the SVG stayed undersized after the transform ended.
 - SHW-069. A real callout layer holds at zero width until the browser makes it visible. The regression requires no visible card or leader at zero width, then three correctly sized cards and leaders. The previous implementation exposed all six elements before measurement. Existing language, clipping, wrapping, overlap and settled-band tests continue to exercise the visible state.
+
+- SHW-072. Real browser headers exercise long value/unit pairs at390,760,768,900 and1280 px, both languages/themes and the gate wider-font profile. Independent text-fragment geometry and the actual G21 measurements must agree. Replanting the old clipping rule must fail; G15 separately hides a unit and clips a value while preserving metadata and DOM text.
+
+## Mobile filling-card containment (issue 259)
+
+- SHW-075. Render actual released CaseWorkbench, PlotCard and Stage components without product wrappers. At 390, 768 and 900 px plus the 901 px desktop boundary, both languages/themes, wide and normal font, and absent/present wrapped note, require head/body/note bounds inside the figure, the real SVG preserving the applicable published height contract, native wheel movement of the actual parent scroll owner, whole-note hit testing and Escape return. Check normal filling and natural-flow controls at 390, 768, 900, 901 and 1280 px. Preserve the existing 260 px mobile floor at widths through 900 and the 140 px desktop floor at 1280 and above. At the intermediate 901 px width, require containment, a nonzero drawing and a matched control without the new mobile rule; do not invent a 140 px floor there. A contained figure with collapsed painted data is a failure.

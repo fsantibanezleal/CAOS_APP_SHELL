@@ -91,10 +91,10 @@ test('the sections must be five sub-tabs, the first selected, one section shown 
     assert.ok(has(m, /sub-tab/) && has(m, /no sub-tabs|not sub-tabs/), `${lang}: ${m.join(' | ')}`);
     assert.ok(has(m, /5 sections shown at once/), `${lang}: ${m.join(' | ')}`);
     // four tabs only
-    const four = msgs(walk(lang, (n, f) => (f.tabs = f.tabs.slice(0, 4))), lang);
+    const four = msgs(walk(lang, (_n, f) => (f.tabs = f.tabs.slice(0, 4))), lang);
     assert.ok(has(four, /the executive view shows 4 sub-tab\(s\), exactly 5 are required/), four.join(' | '));
     // tabs out of order or mislabelled
-    const swapped = msgs(walk(lang, (n, f) => (f.tabs = [f.tabs[1], f.tabs[0], f.tabs[2], f.tabs[3], f.tabs[4]])), lang);
+    const swapped = msgs(walk(lang, (_n, f) => (f.tabs = [f.tabs[1], f.tabs[0], f.tabs[2], f.tabs[3], f.tabs[4]])), lang);
     assert.ok(has(swapped, /sub-tab 1 is labelled/), swapped.join(' | '));
     // the first state opens the second tab
     const second = msgs(walk(lang, (n, f) => n === 1 && (f.activeTab = 1)), lang);
@@ -113,11 +113,11 @@ test('each sub-tab opens with its key message line', () => {
     assert.ok(has(notFirst, /section 3 \(".*"\) does not open with its key message line/), notFirst.join(' | '));
     const empty = msgs(walk(lang, (n, f) => n === 4 && (f.sections[0].keyMessage = '')), lang);
     assert.ok(has(empty, /section 4 \(".*"\) has an empty key message line/), empty.join(' | '));
-    const noLanding = msgs(walk(lang, (n, f) => (f.landing = { present: false, title: '', statement: '' })), lang);
+    const noLanding = msgs(walk(lang, (_n, f) => (f.landing = { present: false, title: '', statement: '' })), lang);
     assert.ok(has(noLanding, /no landing block above the sub-tabs/), noLanding.join(' | '));
-    const noTitle = msgs(walk(lang, (n, f) => (f.landing.title = '')), lang);
+    const noTitle = msgs(walk(lang, (_n, f) => (f.landing.title = '')), lang);
     assert.ok(has(noTitle, /the landing block has no title/), noTitle.join(' | '));
-    const noStatement = msgs(walk(lang, (n, f) => (f.landing.statement = '')), lang);
+    const noStatement = msgs(walk(lang, (_n, f) => (f.landing.statement = '')), lang);
     assert.ok(has(noStatement, /the landing block has no key statement/), noStatement.join(' | '));
   }
 });
@@ -136,7 +136,7 @@ test('every floor of the structure holds on the page: too few rows and too many 
     const gone = msgs(walk(lang, (n, f) => n === 1 && delete f.items['pain.bearers']), lang);
     assert.ok(has(gone, /pain\.bearers: 0 row\(s\) are shown, at least 3 are required/), gone.join(' | '));
     // the landing's headline figures sit in every state
-    const headline = msgs(walk(lang, (n, f) => (f.items.headline_figures = 1)), lang);
+    const headline = msgs(walk(lang, (_n, f) => (f.items.headline_figures = 1)), lang);
     assert.ok(has(headline, /headline_figures: 1 row\(s\) are shown, at least 2 are required/), headline.join(' | '));
     // a floor of a sub-tab nobody opened is not reported as empty: the unvisited sub-tab is
     const partial = msgs(walk(lang, () => undefined, [1]), lang);
@@ -199,28 +199,28 @@ test('writing, wording and paragraph length are checked on the page, in every su
 
 test('every source note is a https link with a title and no file citation', () => {
   for (const lang of ['en', 'es'] as const) {
-    const noLink = msgs(walk(lang, (n, f) => (f.notes[0] = { href: null, title: '', note: 'Report file 2026080375, page 4' })), lang);
+    const noLink = msgs(walk(lang, (_n, f) => (f.notes[0] = { href: null, title: '', note: 'Report file 2026080375, page 4' })), lang);
     assert.ok(has(noLink, /source note 1 has no link/), noLink.join(' | '));
-    const http = msgs(walk(lang, (n, f) => (f.notes[1].href = 'http://example.org/a')), lang);
+    const http = msgs(walk(lang, (_n, f) => (f.notes[1].href = 'http://example.org/a')), lang);
     assert.ok(has(http, /source note 2 links to "http:\/\/example\.org\/a"; a source is an https:\/\/ link/), http.join(' | '));
-    const file = msgs(walk(lang, (n, f) => (f.notes[2].note = 'Informe archivo 2026080375')), lang);
+    const file = msgs(walk(lang, (_n, f) => (f.notes[2].note = 'Informe archivo 2026080375')), lang);
     assert.ok(has(file, /source note 3: .*cites a file name or number/), file.join(' | '));
-    const titleFile = msgs(walk(lang, (n, f) => (f.notes[3].title = 'informe.pdf')), lang);
+    const titleFile = msgs(walk(lang, (_n, f) => (f.notes[3].title = 'informe.pdf')), lang);
     assert.ok(has(titleFile, /source note 4: .*cites a file name or number/), titleFile.join(' | '));
-    const count = msgs(walk(lang, (n, f) => (f.notes = f.notes.slice(0, 5))), lang);
+    const count = msgs(walk(lang, (_n, f) => (f.notes = f.notes.slice(0, 5))), lang);
     assert.ok(has(count, /5 source note\(s\) for 7 source\(s\) cited/), count.join(' | '));
-    const published = msgs(walk(lang, (n, f) => (f.notes[0].note = 'Published on 3 August 2026')), lang);
+    const published = msgs(walk(lang, (_n, f) => (f.notes[0].note = 'Published on 3 August 2026')), lang);
     assert.ok(has(published, /source note 1: .*cites a file name or number/), published.join(' | '));
   }
 });
 
 test('the two onward links are under the sources and worded as destinations', () => {
   for (const lang of ['en', 'es'] as const) {
-    const none = msgs(walk(lang, (n, f) => (f.links = [])), lang);
+    const none = msgs(walk(lang, (_n, f) => (f.links = [])), lang);
     assert.ok(has(none, /no onward link to the technical view/) && has(none, /no onward link to the App/), none.join(' | '));
-    const worded = msgs(walk(lang, (n, f) => (f.links[0].text = 'Read more')), lang);
+    const worded = msgs(walk(lang, (_n, f) => (f.links[0].text = 'Read more')), lang);
     assert.ok(has(worded, new RegExp(`the onward link to the technical view reads "Read more", expected "${EXEC_LINKS.technical[lang]}"`)), worded.join(' | '));
-    const app = msgs(walk(lang, (n, f) => (f.links[1].href = '/methodology')), lang);
+    const app = msgs(walk(lang, (_n, f) => (f.links[1].href = '/methodology')), lang);
     assert.ok(has(app, /the onward link to the App goes to "\/methodology", not to the App route/), app.join(' | '));
   }
 });
@@ -233,11 +233,11 @@ test('the view must take the full width of the document column', () => {
 });
 
 test('invalid data in the page ends the check with the reason of the validator', () => {
-  const m = msgs(walk('en', (n, f) => Object.assign(f, { valid: 'false', errors: 'proposal.four_cs: is required and missing' })), 'en');
+  const m = msgs(walk('en', (_n, f) => Object.assign(f, { valid: 'false', errors: 'proposal.four_cs: is required and missing' })), 'en');
   assert.deepEqual(m, ['Introduction, executive view (EN): the data file is not valid in the page: proposal.four_cs: is required and missing']);
   assert.ok(has(msgs([], 'en'), /no ExecutiveView/));
   assert.ok(has(msgs([{ count: 0 }], 'en'), /no ExecutiveView/));
-  const old = msgs(walk('es', (n, f) => (f.schema = '1.0.0')), 'es');
+  const old = msgs(walk('es', (_n, f) => (f.schema = '1.0.0')), 'es');
   assert.ok(has(old, /the view declares schema "1\.0\.0", expected "2\.1\.0"/));
 });
 

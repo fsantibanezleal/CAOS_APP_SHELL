@@ -218,7 +218,7 @@ test('the App route: the rail carries the case picker, the variants and the live
   const { Readout } = await import('../src/workbench/Readouts.tsx');
   const { useWorkbenchState } = await import('../src/workbench/state.ts');
   function RailValue() {
-    const { stateKey } = useWorkbenchState();
+    const { stateKey } = useWorkbenchState()!;
     return <Readout lane="live" provenance="synthetic" dataKey={stateKey} items={[{ label: 'Peak', value: 3, unit: 'people' }]} />;
   }
   const out = html(
