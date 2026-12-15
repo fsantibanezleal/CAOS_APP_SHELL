@@ -34,7 +34,8 @@ test('SHW-075 mobile Focus filling cards contain their body and note while prese
       await page.locator('.caos-focus-shell svg[data-response]').waitFor();
       if(wide)await page.addStyleTag({content:':root,:root[data-theme]{--font-sans:Verdana,"DejaVu Sans",sans-serif!important}'});
       await page.waitForTimeout(80);
-      const g=await page.evaluate(String.raw`(()=>{
+      type Box = { x:number; y:number; right:number; bottom:number; width:number; height:number };
+      const g=await page.evaluate<{card:Box;body:Box;drawing:Box;head_inside:boolean;body_inside:boolean;note_inside:boolean;needs_scroll:boolean;scroll_owner:boolean;scroll_range:number}>(String.raw`(()=>{
         const card=document.querySelector('.caos-focus-shell .caos-plot'),body=card.querySelector(':scope > .caos-plot-body'),head=card.querySelector(':scope > .caos-plot-head'),note=card.querySelector(':scope > .caos-plot-note'),svg=body.querySelector('svg');
         const r=e=>{const b=e.getBoundingClientRect();return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,width:b.width,height:b.height}};
         const c=r(card),inside=e=>{const b=r(e);return b.x>=c.x-.75&&b.right<=c.right+.75&&b.y>=c.y-.75&&b.bottom<=c.bottom+.75};

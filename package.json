@@ -55,7 +55,8 @@
     "prepublishOnly": "npm run build",
     "prebuild": "node scripts/reserved-classes.mjs",
     "test:gate": "node --test test/gate-selftest.mjs",
-    "check:sdd": "python scripts/check_sdd.py ."
+    "check:sdd": "python scripts/check_sdd.py .",
+    "check:tests": "tsc --project tsconfig.tests.json --pretty false"
   },
   "peerDependencies": {
     "katex": "^0.16.0 || ^0.17.0 || ^0.18.0 || ^0.19.0",

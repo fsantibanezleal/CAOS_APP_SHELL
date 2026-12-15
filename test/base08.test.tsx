@@ -77,7 +77,7 @@ test('G13 at the source: every text colour of both themes reads at WCAG AA on ev
 test('BL-001: one breakpoint set; the stylesheet changes layout only at 480, 760 and 900 px', () => {
   const widths = [...CSS.matchAll(/@media \(max-width: (\d+)px\)/g)].map((m) => Number(m[1]));
   assert.ok(widths.length > 5);
-  const allowed = new Set([BREAKPOINTS.phone, BREAKPOINTS.compact, BREAKPOINTS.stack]);
+  const allowed = new Set<number>([BREAKPOINTS.phone, BREAKPOINTS.compact, BREAKPOINTS.stack]);
   assert.deepEqual([...new Set(widths.filter((w) => !allowed.has(w)))], []);
   assert.equal(BREAKPOINTS.large, 1280);
 });

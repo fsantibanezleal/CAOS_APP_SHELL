@@ -53,7 +53,8 @@ function counting<T>(fn: () => T): { result: T; constructed: number } {
     return new Original(...args);
   } as unknown as typeof Intl.NumberFormat;
   Object.assign(Counting, Original);
-  Counting.prototype = Original.prototype;
+  // This fixture is a regular writable function; the native constructor type marks its prototype readonly.
+  (Counting as { prototype: Intl.NumberFormat }).prototype = Original.prototype;
   (Intl as { NumberFormat: typeof Intl.NumberFormat }).NumberFormat = Counting;
   try {
     return { result: fn(), constructed };

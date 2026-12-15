@@ -227,14 +227,14 @@ test('wheel on bars: an unfocused chart leaves the wheel to the page; a focused 
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await page.mouse.wheel(0, 300);
     await page.waitForTimeout(250);
-    assert.ok((await page.evaluate(`window.scrollY`)) > 0, 'the page scrolled');
+    assert.ok((await page.evaluate<number>(`window.scrollY`)) > 0, 'the page scrolled');
     assert.equal(await zoomed(page), false);
     await page.evaluate(`window.scrollTo(0, 0)`);
     await page.mouse.click(b.x + b.width / 2, b.y + 5); // the focus, not a bar
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await page.mouse.wheel(0, -400);
     await page.waitForTimeout(200);
-    assert.equal(await page.evaluate(`window.scrollY`), 0, 'a focused chart does not scroll the page');
+    assert.equal(await page.evaluate<number>(`window.scrollY`), 0, 'a focused chart does not scroll the page');
     assert.equal(await zoomed(page), true);
     await page.mouse.wheel(0, 1200);
     await page.waitForTimeout(200);
@@ -324,7 +324,7 @@ test('touch on bars: two fingers pinch the bars in and out, and one finger drags
     const b = await svgBox(page);
     const cx = b.x + b.width / 2;
     const cy = b.y + b.height / 2;
-    const touch = (type: string, pts: { x: number; y: number; id: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    const touch = (type: 'touchStart' | 'touchEnd' | 'touchMove' | 'touchCancel', pts: { x: number; y: number; id: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
     // a tap on a bar reads it: touch has no hover
     const bar = (await page.locator('svg [data-bar="gamma"] rect').first().boundingBox())!;
     await touch('touchStart', [{ x: bar.x + bar.width / 2, y: bar.y + bar.height / 2, id: 0 }]);

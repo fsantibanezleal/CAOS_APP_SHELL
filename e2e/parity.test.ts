@@ -117,7 +117,7 @@ test('a parity plot names and picks the point nearest the pointer in the plane, 
         let hits = 0;
         for (let x = x0; x < x1; x += 2) {
           for (let dy = -1; dy <= 1; dy++) {
-            const [red, green, blue, alpha] = ctx.getImageData(Math.round((x - r.left) * k), Math.round((y + dy - r.top) * k), 1, 1).data;
+            const [red, _green, blue, alpha] = ctx.getImageData(Math.round((x - r.left) * k), Math.round((y + dy - r.top) * k), 1, 1).data;
             // the warn tone (#946300 in the light theme): red well above blue
             if (alpha > 0 && red > blue + 60 && red > 100) hits++;
           }

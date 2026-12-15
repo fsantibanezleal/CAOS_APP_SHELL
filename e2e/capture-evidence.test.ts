@@ -94,7 +94,7 @@ test('actual late unclaimed-image verification changes verdict and counts before
 test('actual flipcard manifest failure escapes the broad card catch and leaves no completion report', { timeout: 600_000 }, async () => {
   const out = join(work, 'fatal-card-manifest'); let injected = false;
   await withScreenshotHook(async (page) => {
-    if (!injected && await page.evaluate(() => window.__caosGate.cards().cards.some((card) => card.shown && card.open))) {
+    if (!injected && await page.evaluate(() => (window as unknown as { __caosGate: { cards(): { cards: { shown: boolean; open: boolean }[] } } }).__caosGate.cards().cards.some((card) => card.shown && card.open))) {
       injected = true;
       renameSync(join(out, 'captures.jsonl'), join(out, 'retained-before-fault.jsonl'));
       mkdirSync(join(out, 'captures.jsonl'));

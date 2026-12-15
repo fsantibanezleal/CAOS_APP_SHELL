@@ -151,7 +151,7 @@ test('wheel: a chart that has not been focused leaves the wheel to the page; the
     const [v0] = [await view(page)];
     await page.mouse.wheel(0, 300);
     await page.waitForTimeout(250);
-    assert.ok((await page.evaluate(`window.scrollY`)) > 0, 'the page scrolled');
+    assert.ok((await page.evaluate<number>(`window.scrollY`)) > 0, 'the page scrolled');
     assert.equal(await zoomed(page), false);
     assert.deepEqual(await view(page), v0);
     // an upward wheel is not taken either
@@ -173,7 +173,7 @@ test('wheel: a chart that holds the focus zooms with the wheel around the pointe
     await page.mouse.move(b.x + b.width * 0.25, b.y + b.height / 2);
     await page.mouse.wheel(0, -400);
     await page.waitForTimeout(200);
-    assert.equal(await page.evaluate(`window.scrollY`), 0, 'the page did not scroll');
+    assert.equal(await page.evaluate<number>(`window.scrollY`), 0, 'the page did not scroll');
     assert.equal(await zoomed(page), true);
     const [lo, hi] = await view(page);
     assert.ok(hi - lo < (full[1] - full[0]) * 0.8, `zoomed in: ${lo} to ${hi}`);
@@ -184,7 +184,7 @@ test('wheel: a chart that holds the focus zooms with the wheel around the pointe
     await page.mouse.wheel(0, 900);
     await page.waitForTimeout(200);
     assert.equal(await zoomed(page), false, 'wheeling back out returns to the full range');
-    assert.equal(await page.evaluate(`window.scrollY`), 0);
+    assert.equal(await page.evaluate<number>(`window.scrollY`), 0);
   } finally {
     await page.close();
   }
@@ -206,7 +206,7 @@ test('wheel: with Ctrl held (a trackpad pinch) a focused chart zooms and the bro
     await page.keyboard.up('Control');
     await page.waitForTimeout(200);
     assert.equal(await zoomed(page), true, 'focused: the chart zooms');
-    assert.equal(await page.evaluate(`window.scrollY`), 0);
+    assert.equal(await page.evaluate<number>(`window.scrollY`), 0);
   } finally {
     await page.close();
   }
@@ -221,7 +221,7 @@ test('wheel: a chart that cannot be zoomed (one point, zoom off) never takes the
       await page.mouse.wheel(0, 300);
       await page.waitForTimeout(250);
       assert.equal(await zoomed(page), false, form);
-      assert.ok((await page.evaluate(`window.scrollY`)) > 0, `${form}: the page scrolled`);
+      assert.ok((await page.evaluate<number>(`window.scrollY`)) > 0, `${form}: the page scrolled`);
     } finally {
       await page.close();
     }
@@ -486,7 +486,7 @@ test('touch: two fingers pinch the chart in and out around their middle, and a f
     const b = await plotBox(page);
     const cx = b.x + b.width / 2;
     const cy = b.y + b.height / 2;
-    const touch = (type: string, pts: { x: number; y: number; id: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    const touch = (type: 'touchStart' | 'touchEnd' | 'touchMove' | 'touchCancel', pts: { x: number; y: number; id: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
     await touch('touchStart', [{ x: cx - 40, y: cy, id: 0 }, { x: cx + 40, y: cy, id: 1 }]);
     for (let s = 1; s <= 8; s++) await touch('touchMove', [{ x: cx - 40 - s * 12, y: cy, id: 0 }, { x: cx + 40 + s * 12, y: cy, id: 1 }]);
     await touch('touchEnd', []);
