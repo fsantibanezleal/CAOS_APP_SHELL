@@ -50,7 +50,11 @@ jobs:
       - run: npm ci
 
       - name: Unit and contract tests
-        run: npm test
+        env:
+          CAOS_TEMP_ROOT: ${{ runner.temp }}/caos-shell-publish-unit
+        run: |
+          mkdir -p "$CAOS_TEMP_ROOT"
+          npm test
 
       - name: Build the package before checking the published bytes
         run: npm run build

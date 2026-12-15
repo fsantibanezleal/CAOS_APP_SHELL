@@ -27,7 +27,11 @@ jobs:
       - name: Build the distributable (tsup)
         run: npm run build
       - name: Unit and contract tests (node test runner, seconds, no browser)
-        run: npm test
+        env:
+          CAOS_TEMP_ROOT: ${{ runner.temp }}/caos-shell-unit
+        run: |
+          mkdir -p "$CAOS_TEMP_ROOT"
+          npm test
 
   browser:
     # The complete component browser suite and G15 remain required locally before every release
@@ -52,9 +56,17 @@ jobs:
       - name: Build the distributable (tsup)
         run: npm run build
       - name: Components in a real browser
-        run: npm run test:browser
+        env:
+          CAOS_TEMP_ROOT: ${{ runner.temp }}/caos-shell-browser
+        run: |
+          mkdir -p "$CAOS_TEMP_ROOT"
+          npm run test:browser
       - name: The gate proves itself (G15)
-        run: npm run test:gate
+        env:
+          CAOS_TEMP_ROOT: ${{ runner.temp }}/caos-shell-g15
+        run: |
+          mkdir -p "$CAOS_TEMP_ROOT"
+          npm run test:gate
 
   guards:
     runs-on: ubuntu-latest
