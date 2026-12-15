@@ -45,7 +45,11 @@ async function compile(project: string) {
       if (settled) return;
       if (!forced && !(exited && closed && outEnded && errEnded)) return;
       settled = true; clearTimeout(primary); clearTimeout(ceiling); if (secondary) clearTimeout(secondary);
-      if (forced) { errors.push('incomplete capture'); child.stdout.destroy(); child.stderr.destroy(); }
+      if (forced) {
+        errors.push('incomplete capture'); child.stdout.destroy(); child.stderr.destroy();
+        // Detach only this owned handle; direct and descendant termination remain unknown.
+        try { child.unref(); } catch { errors.push('child detach request failed'); }
+      }
       resolve({ code, signal, stdout: Buffer.concat(chunks), stderr: Buffer.concat(stderr), complete: !forced && exited && closed && outEnded && errEnded, errors });
     }
     function terminate(reason: string) {
