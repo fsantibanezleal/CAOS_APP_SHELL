@@ -636,6 +636,8 @@ export function UPlotChart({ x, y, series, marks, yMarks, onYMarkChange, height 
   const zoomRef = useRef<{ x: [number, number] | null; y: [number, number] | null }>({ x: null, y: null });
   const zoomedRef = useRef(false);
   const kbRef = useRef<number | null>(null);
+  const keyboardPlacementRef = useRef<number | null>(null);
+  const keyboardPlacementPublishedRef = useRef(false);
   const dataRef = useRef<uPlot.AlignedData | null>(null);
   const [forced, setForced] = useState('');
   // the whole texts of the mark labels the drawing had to cut (joined), kept for the readout, the plot's title and the table of marks
@@ -660,6 +662,22 @@ export function UPlotChart({ x, y, series, marks, yMarks, onYMarkChange, height 
   const order = useMemo(() => sortOrder(x.values), [x.values]);
   const orderRef = useRef(order);
   orderRef.current = order;
+  const placeKeyboardCursor = (ctl: ZoomControls, index: number) => {
+    keyboardPlacementRef.current = index;
+    keyboardPlacementPublishedRef.current = false;
+    try {
+      ctl.place(index);
+    } finally {
+      keyboardPlacementRef.current = null;
+    }
+    // uPlot resolves its cursor index from pixel coordinates. Coincident records have identical pixels, so place() may
+    // leave cursor.idx at the first one (or emit no setCursor hook at all). Keep the requested record for keyboard readers.
+    if (!keyboardPlacementPublishedRef.current) {
+      pickedRef.current = index;
+      setCursor(index);
+      onCursorRef.current?.(orderRef.current ? orderRef.current[index] : index);
+    }
+  };
   const xs = useMemo(() => (order ? order.map((i) => x.values[i]) : x.values), [order, x.values]);
   // a series with an x of its own is an overlay, drawn over the plot on its own x; the others share the chart's x
   const entries = useMemo(() => series.map((s, i) => ({ s, i })), [series]);
@@ -922,7 +940,9 @@ export function UPlotChart({ x, y, series, marks, yMarks, onYMarkChange, height 
       hooks: {
         setCursor: [
           (u: uPlot) => {
-            const idx = scatter ? nearest(u) : (u.cursor.idx ?? null);
+            const keyboardIndex = keyboardPlacementRef.current;
+            const idx = keyboardIndex !== null ? keyboardIndex : scatter ? nearest(u) : (u.cursor.idx ?? null);
+            if (keyboardIndex !== null) keyboardPlacementPublishedRef.current = true;
             pickedRef.current = idx;
             setCursor(idx);
             onCursorRef.current?.(idx === null ? null : orderRef.current ? orderRef.current[idx] : idx);
@@ -1183,7 +1203,7 @@ export function UPlotChart({ x, y, series, marks, yMarks, onYMarkChange, height 
     // shrinks (SHC-106), and a resize, a theme or a language change rebuilds any chart; the crosshair and its reading are put back on the
     // new instance. The stand is cleared on blur, so a stand here belongs to a chart that holds the focus.
     const stand = kbRef.current;
-    if (stand !== null && stand < (data[0]?.length ?? 0)) ctl.place(stand);
+    if (stand !== null && stand < (data[0]?.length ?? 0)) placeKeyboardCursor(ctl, stand);
     // an axis title that the built chart cannot hold moves above it (the estimate that chose the layout was too generous)
     if (!yAbove && yTitle) {
       const pr = uPlot.pxRatio || 1;
@@ -1362,7 +1382,7 @@ export function UPlotChart({ x, y, series, marks, yMarks, onYMarkChange, height 
         if (idx === null) return;
         kbRef.current = idx;
         ctl.reveal(xs[idx]);
-        ctl.place(idx);
+        placeKeyboardCursor(ctl, idx);
         break;
       }
       case 'zoomIn':
@@ -1373,7 +1393,7 @@ export function UPlotChart({ x, y, series, marks, yMarks, onYMarkChange, height 
         const firstY = stand !== null ? ys.map((col) => col[stand]).find((val) => val !== null && val !== undefined && Number.isFinite(val)) : undefined;
         const ay = firstY ?? (y.log && v.y[0] > 0 ? Math.sqrt(v.y[0] * v.y[1]) : (v.y[0] + v.y[1]) / 2);
         ctl.zoomBy(act === 'zoomIn' ? KEY_ZOOM : 1 / KEY_ZOOM, ax, ay);
-        if (stand !== null) ctl.place(stand);
+        if (stand !== null) placeKeyboardCursor(ctl, stand);
         break;
       }
       case 'panPrev':
@@ -1384,7 +1404,7 @@ export function UPlotChart({ x, y, series, marks, yMarks, onYMarkChange, height 
       case 'reset':
         if (e.key === 'Escape' && !zoomedRef.current) return;
         ctl.reset();
-        if (stand !== null) ctl.place(stand);
+        if (stand !== null) placeKeyboardCursor(ctl, stand);
         e.stopPropagation();
         break;
       case 'activate': {
