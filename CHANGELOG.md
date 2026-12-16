@@ -1,3 +1,9 @@
+## [0.26.007] - 2026-12-16
+
+### Fixed
+
+- Remove setup-node registry authentication configuration from the OIDC publishing job so npm can exchange its GitHub identity. Public dependency installation uses the default registry (#296).
+
 ## [0.26.006] - 2026-12-16
 
 ### Fixed
