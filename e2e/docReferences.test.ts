@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer, type Server } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -30,6 +31,7 @@ before(async () => {
           { id: 'b', label: 'B 2002', citation: 'Beta, B. (2002) Second work.', doi: '10.1/b' },
           { id: 'c', label: 'C 2003', citation: 'Gamma, C. (2003) Third work.', url: 'https://example.org/c' },
           { id: 'd', label: 'D 2004', citation: 'Delta, D. (2004) Fourth work.', doi: '10.1/d' },
+          { id: 'long', label: 'Long 2026', citation: 'Yu,M.(2026). D-means0.1.0. ' + 'unbrokenreferencetoken'.repeat(18) },
         ];
         const S = (n, refs, no) => (
           <DocSection key={n} title={{ en: 'Part ' + n, es: 'Parte ' + n }} refs={refs} noRefsReason={no}>
@@ -65,6 +67,11 @@ before(async () => {
               {S(1, undefined, none)}{S(2, [], none)}
             </DocPage>
           ),
+          long: () => (
+            <DocPage title={{ en: 'T', es: 'T' }} lede="lede">
+              <DocSection title={{ en: 'Research', es: 'Investigación' }} refs={['long']}><p>Long source.</p></DocSection>
+            </DocPage>
+          ),
         };
         window.mount = (name) => {
           createRoot(document.getElementById('root')).render(<CitationsProvider items={items}>{scenarios[name]()}</CitationsProvider>);
@@ -81,13 +88,17 @@ before(async () => {
     write: false,
     define: { 'process.env.NODE_ENV': '"production"' },
   });
+  const css = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
   server = createServer((req, res) => {
     if (req.url === '/doc-refs.js') {
       res.setHeader('Content-Type', 'text/javascript');
       res.end(script.outputFiles[0].text);
+    } else if (req.url === '/styles.css') {
+      res.setHeader('Content-Type', 'text/css');
+      res.end(css);
     } else {
       res.setHeader('Content-Type', 'text/html');
-      res.end('<!doctype html><html data-theme="light"><body><div id="root"></div><script type="module" src="/doc-refs.js"></script></body></html>');
+      res.end('<!doctype html><html data-theme="light"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script type="module" src="/doc-refs.js"></script></body></html>');
     }
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -175,5 +186,20 @@ test('switching the language keeps the order and translates the heading', async 
   const after = await blocks(page);
   assert.equal(after.length, 1);
   assert.deepEqual(after[0].items, before);
+  await page.close();
+});
+
+test('wide-font mobile references wrap long citations inside the viewport', async () => {
+  const page = await open('long');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addStyleTag({ content: ':root { --font-sans: Verdana, "DejaVu Sans", sans-serif; }' });
+  await page.evaluate(() => document.fonts.ready);
+  const span=page.locator('.caos-doc-reference-list li span').first();
+  const box=await span.boundingBox();
+  const metrics=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,ref:document.querySelector('.caos-doc-reference-list')!.getBoundingClientRect().right}));
+  assert.ok(box, 'citation is rendered');
+  assert.ok(box!.x+box!.width<=390, JSON.stringify({box,metrics}));
+  assert.ok(metrics.width<=390, JSON.stringify(metrics));
+  assert.ok(metrics.ref<=390, JSON.stringify(metrics));
   await page.close();
 });
