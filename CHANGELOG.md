@@ -1,3 +1,14 @@
+## [0.26.006] - 2026-12-16
+
+### Fixed
+
+- Keyboard navigation in a UPlotChart retains the requested observation when records share a plotted coordinate. The readout and cursor callback identify the same record without altering measurements (SHC-109, #288).
+- The SHW-075 browser fixture normalizes CSS line endings before counting its rule, so the same assertions run on Windows and Unix checkouts (#290).
+
+### Adoption
+
+- Pin shell 0.26.6 exactly. Verify the installed package in the complete template and product gates before release.
+
 ## [0.26.005] - 2026-12-12
 
 ### Fixed
