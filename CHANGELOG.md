@@ -5,6 +5,7 @@
 - The gate brings an element taller than the space below the sticky header in by its start, not by its middle, so G6 no longer reads "nothing is drawn" in a tall view whose chart is at its top (SHG-118, #234).
 - G21 measures the story's share of the viewport, headline, stage and panel and step count in every language of the run at the primary size, not only in the first (SHG-119, #303).
 - A control with rounded ends counts again at every fractional offset: its corner hit tests are taken inside the painted shape (SHG-120, #302).
+- G21 no longer reports an interaction as not measurable when it is under the browser's 16 ms reporting threshold or its entry arrives late: it waits up to 2 s for the entry, and judges a click without one by the frame its own listener saw. A click that never reaches the page still fails (SHG-121, #301).
 
 ## [0.26.007] - 2026-12-16
 

@@ -78,6 +78,8 @@ const WIDE_FONT = ':root, :root[data-theme] { --font-sans: Verdana, "DejaVu Sans
 /** G21's 30 fps floor as a fifth-percentile frame interval, with 1 ms for vsync quantisation: at 60 Hz a frame held for two vsyncs
  * is 33.3 ms and 0.1 ms of timestamp jitter reads it as 29.94 or 30.03 fps (0.26.0). */
 export const G21_P05_INTERVAL_MS = 1000 / 30 + 1;
+/** The duration under which the browser reports no timing entry for an interaction (the observer's `durationThreshold` in gate/inpage.mjs). */
+const G21_UNREPORTED_MS = 16;
 const RATE_LIMIT = 5; // frames or mutations per second at rest above which a loop is reported (G8)
 
 async function loadKeys() {
@@ -608,9 +610,12 @@ export async function runGate(o) {
             const interval = frameFacts.p05Interval ?? 1000 / frameFacts.p05;
             if (interval > G21_P05_INTERVAL_MS) fail('G21', { route: first.route, mode }, `story fifth-percentile frame interval is ${interval.toFixed(1)} ms (${(1000 / interval).toFixed(1)} fps); ADR-0082 floor is 30 fps, judged as an interval of at most ${G21_P05_INTERVAL_MS.toFixed(1)} ms (1000/30 + 1 ms of vsync tolerance)`);
           }
-          const interactions = await page.evaluate(() => window.__caosGate.storyPerformanceFacts().events);
-          if (!interactions.length) fail('G21', { route: first.route, mode }, 'browser interaction latency was not measurable');
-          else if (Math.max(...interactions.map((entry) => entry.duration)) > 200) fail('G21', { route: first.route, mode }, `story interaction latency is ${Math.max(...interactions.map((entry) => entry.duration)).toFixed(0)} ms; ADR-0082 ceiling is 200 ms`);
+          // The entry is delivered after the paint it times, so the gate waits for one, with a bound. A click the gate never saw is not
+          // measured, whatever else was reported; one it saw painted within the browser's reporting threshold needs no entry (SHG-121).
+          await page.waitForFunction(() => window.__caosGate.storyPerformanceFacts().events.length > 0, null, { timeout: 2000, polling: 100 }).catch(() => undefined);
+          const { events: interactions, click } = await page.evaluate(() => window.__caosGate.storyPerformanceFacts());
+          if (!click || (!interactions.length && !(click.frame !== null && click.frame <= G21_UNREPORTED_MS))) fail('G21', { route: first.route, mode }, 'browser interaction latency was not measurable');
+          else if (interactions.length && Math.max(...interactions.map((entry) => entry.duration)) > 200) fail('G21', { route: first.route, mode }, `story interaction latency is ${Math.max(...interactions.map((entry) => entry.duration)).toFixed(0)} ms; ADR-0082 ceiling is 200 ms`);
           await page.emulateMedia({ reducedMotion: 'reduce' });
           const anyOtherLink = page.locator('[data-story-link]').nth(1);
           if (await anyOtherLink.count()) {

@@ -205,3 +205,9 @@ Before execution, the discriminating browser journey is three visible anchored c
 - SHG-120. The Benchmark live panel's one control is planted as a pill of one digit, 30 by 32 px, at ten vertical offsets of a tenth of a pixel and a fixed
   horizontal offset of 0.3 px. The gate must count it at all ten (before the repair it read "0 controls" at some of them). The same pill with another element
   over its top left corner must still not count.
+
+## Interaction latency without a timing entry (issue 301)
+
+- SHG-121. Three plants act on the story's next-step button. A click with no handler and no timing entry must not fail the latency check (before the repair it
+  read "not measurable"). A handler that blocks for 300 ms must still fail the 200 ms ceiling. A button disabled between the press and the release, so no
+  click reaches the page, must still fail as not measurable even though the press itself may be timed.

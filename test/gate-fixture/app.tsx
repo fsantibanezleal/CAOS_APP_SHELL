@@ -59,6 +59,35 @@ if (PLANT === 'showcase-legit-p05-33ms' || PLANT === 'showcase-p05-50ms') {
     cb(clock);
   });
 }
+// SHG-121 (issue 301): the story's step change is the click G21 times. `showcase-fast-handler`: the click runs no handler and the browser
+// reports no timing entry for the step change (an interaction under 16 ms is never reported, and no page can make a headless browser be that
+// fast on demand, so the plant empties the entries the gate reads); `showcase-slow-handler`: it blocks for 300 ms; `showcase-click-swallowed`: the button is
+// disabled between the press and the release, so no click ever reaches the page.
+if (PLANT === 'showcase-fast-handler' || PLANT === 'showcase-slow-handler' || PLANT === 'showcase-click-swallowed') {
+  if (PLANT === 'showcase-fast-handler') {
+    const gate = (window as unknown as { __caosGate?: { storyPerformanceFacts?: () => object } }).__caosGate;
+    const facts = gate?.storyPerformanceFacts;
+    if (gate && facts) gate.storyPerformanceFacts = () => ({ ...facts(), events: [] });
+  }
+  const next = (target: EventTarget | null) => {
+    const button = (target as Element | null)?.closest?.('button') as HTMLButtonElement | null | undefined;
+    return button && button === document.querySelectorAll('[data-story] .caos-story-controls button')[2] ? button : null;
+  };
+  if (PLANT === 'showcase-click-swallowed') {
+    window.addEventListener('pointerdown', (event) => {
+      const button = next(event.target);
+      if (!button) return;
+      button.disabled = true;
+      setTimeout(() => { button.disabled = false; }, 1000);
+    }, true);
+  } else {
+    window.addEventListener('click', (event) => {
+      if (!next(event.target)) return;
+      if (PLANT === 'showcase-fast-handler') event.stopImmediatePropagation();
+      else for (const end = performance.now() + 300; performance.now() < end;) { /* the planted slow handler */ }
+    }, true);
+  }
+}
 // shell 0.25.0 (issue 208): these plants put a chart in the middle of a long Experiments page, so the document walk scrolls it under the pointer
 const POINTER_PLANT = PLANT === 'legit-chart-pointer-redispatch' || PLANT === 'chart-readout-scroll-move' || PLANT === 'legit-chart-in-document';
 /** The surface App (shell 0.16.0): the plant `surface` is its clean run, `surface-*` its defects; `/console` is its route. */

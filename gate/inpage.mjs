@@ -18,10 +18,20 @@ export function installLib() {
       storyPerformance.events.push(...list.getEntries().filter((entry) => entry.interactionId > 0).map((entry) => ({ name: entry.name, duration: entry.duration })));
     }).observe({ type: 'event', buffered: true, durationThreshold: 16 });
   } catch { /* G21 reports no interaction samples as an unmeasured requirement. */ }
-  G.resetStoryInteractions = () => { storyPerformance.events = []; };
+  // The browser reports no entry for an interaction under 16 ms, so the gate records the reader's click itself and the frame after it:
+  // no entry for a click that was painted at once is a measure, and a click that never arrived is not (SHG-121, issue 301).
+  let storyClick = null; // { frame: ms from the click to the next frame, or null until it comes }
+  const storyFrame = window.requestAnimationFrame?.bind(window); // the native one: this frame is not the page's, G8 does not count it
+  window.addEventListener?.('click', (event) => {
+    if (!event.isTrusted || storyClick || !storyFrame) return;
+    const seen = (storyClick = { frame: null });
+    storyFrame(() => { seen.frame = performance.now() - event.timeStamp; });
+  }, true);
+  G.resetStoryInteractions = () => { storyPerformance.events = []; storyClick = null; };
   G.storyPerformanceFacts = () => ({
     lcp: storyPerformance.lcp,
     events: storyPerformance.events.slice(),
+    click: storyClick && { frame: storyClick.frame },
     assets3d: performance.getEntriesByType('resource').filter((entry) => /\.(?:glb|gltf|bin|ktx2|basis|draco|obj|mtl|stl|fbx)(?:$|\?)/i.test(entry.name))
       .map((entry) => ({ name: entry.name, bytes: entry.transferSize || entry.encodedBodySize || 0 })),
   });

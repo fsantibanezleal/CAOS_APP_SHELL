@@ -323,6 +323,9 @@ const PLANTS = [
   { id: 'showcase-value-clipped', check: 'G21', re: /callout feed value or unit is clipped/, opts: SHOWCASE },
   // shell 0.26.0: a fifth-percentile frame of three vsyncs (50 ms, 20 fps) fails the 30 fps floor (the 33.4 ms one is the legit page below)
   { id: 'showcase-p05-50ms', check: 'G21', re: /story fifth-percentile frame interval is 50\.0 ms \(20\.0 fps\)/, opts: SHOWCASE },
+  // SHG-121 (issue 301): a handler over the ceiling still fails, and a click that never reaches the page still reads as not measurable
+  { id: 'showcase-slow-handler', check: 'G21', re: /story interaction latency is \d+ ms; ADR-0082 ceiling is 200 ms/, opts: SHOWCASE },
+  { id: 'showcase-click-swallowed', check: 'G21', re: /browser interaction latency was not measurable/, opts: SHOWCASE },
   // shell 0.25.0 (issues 207 and 208): 14 long-named variants as chips scroll the rail (the same list in `layout: 'select'` is the legit page below);
   // a product script that moves a chart's crosshair on every scroll makes the document walk see the readout change
   { id: 'variants-long-chips', check: 'ADR-0071.6', re: /the rail scrolls: \d+px of content in \d+px/, opts: { routes: '/app' } },
@@ -578,6 +581,14 @@ test('a one-digit pill control 30 px wide counts at ten fractional offsets (SHG-
     if (r.failures.length) failed.push(`offset 0.${tenths}px\n${show(r)}`);
   }
   assert.equal(failed.length, 0, failed.join('\n'));
+});
+
+test('a story click the browser reports no timing entry for is judged by the frame the gate saw (SHG-121, issue 301)', { timeout: 600_000 }, async () => {
+  // the click of the step change runs no handler and the browser reports no entry, as it does under 16 ms: the fastest result read as a
+  // failure. (The stage does not move without its handler, so only the latency is asserted.)
+  const dir = makePlant(clean, join(work, 'plant-showcase-fast-handler'), 'showcase-fast-handler');
+  const r = await runGate({ ...QUICK, ...SHOWCASE, serve: dir, expectBrand: BRAND, out: join(work, 'out-showcase-fast-handler') });
+  assert.equal(r.failures.filter((f) => /interaction latency/.test(f.message)).length, 0, show(r));
 });
 
 test('the CLI exits 2 without a subject and 1 on a failing subject', { timeout: 300_000 }, () => {
