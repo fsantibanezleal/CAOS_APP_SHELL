@@ -96,6 +96,8 @@ const PLANTS = [
   // dense paragraph under an opaque cover still counts three of four, and is not a budget error
   { id: 'long-document-covered', check: 'ADR-0017.2', re: /Methodology, method area, topic "Theory" \(EN\): 3 dense paragraphs, the floor is 4/, opts: { routes: '/methodology' } },
   { id: 'math-over-text', check: 'ADR-0017.2', re: /Methodology, method area, topic "Theory" \(EN\): 3 dense paragraphs, the floor is 4/, opts: { routes: '/methodology' } },
+  // SHG-120 (issue 302): the inset of the corner samples does not admit a pill whose corner another element covers
+  { id: 'pill-control-covered', check: 'ADR-0017.2', re: /live area.*0 controls, the floor is 1/, opts: { routes: '/benchmark' } },
   { id: 'never-ready', check: 'G7', re: /data-state="loading"/, opts: { routes: '/app,/benchmark', settleMs: 3000 } },
   { id: 'raf-loop', check: 'G8', re: /animation frames/, opts: { routes: '/app' } },
   { id: 'mutation-loop', check: 'G8', re: /DOM mutations/, opts: { routes: '/app' } },
@@ -564,6 +566,18 @@ ${show(r)}`);
       if (p.waiver) assert.ok((r.waivers ?? []).some((w) => w.floor === 'chart zoom off' && w.valid && p.waiver.test(w.reason)), `the waiver of ${p.id} is not listed: ${JSON.stringify(r.waivers)}`);
     });
   }
+});
+
+test('a one-digit pill control 30 px wide counts at ten fractional offsets (SHG-120, issue 302)', { timeout: 900_000 }, async () => {
+  // its corner samples fell outside the rounded shape at some offsets, and the Benchmark live area read "0 controls"
+  const failed = [];
+  for (let tenths = 0; tenths < 10; tenths += 1) {
+    const plant = `pill-control-${tenths}`;
+    const dir = makePlant(clean, join(work, `plant-${plant}`), plant);
+    const r = await runGate({ ...QUICK, serve: dir, routes: '/benchmark', expectBrand: BRAND, out: join(work, `out-${plant}`) });
+    if (r.failures.length) failed.push(`offset 0.${tenths}px\n${show(r)}`);
+  }
+  assert.equal(failed.length, 0, failed.join('\n'));
 });
 
 test('the CLI exits 2 without a subject and 1 on a failing subject', { timeout: 300_000 }, () => {

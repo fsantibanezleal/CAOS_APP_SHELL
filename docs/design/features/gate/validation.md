@@ -199,3 +199,9 @@ Before execution, the discriminating browser journey is three visible anchored c
 
 - SHG-119. A plant adds a second header line to the story only in Spanish. A run with `--langs en,es` must fail G21 with the share of the viewport in
   `1280x800 light es story` (before the repair it passed). The primary context and a run with one language are unchanged.
+
+## Rounded controls (issue 302)
+
+- SHG-120. The Benchmark live panel's one control is planted as a pill of one digit, 30 by 32 px, at ten vertical offsets of a tenth of a pixel and a fixed
+  horizontal offset of 0.3 px. The gate must count it at all ten (before the repair it read "0 controls" at some of them). The same pill with another element
+  over its top left corner must still not count.
