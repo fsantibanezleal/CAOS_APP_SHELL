@@ -466,6 +466,19 @@ export async function runGate(o) {
         };
         const size = primarySize;
         const [w, h] = size;
+        // What depends on the text or on the layout: the step count, the headline, one stage and one docked panel, and their share of
+        // the viewport. It runs at the primary size with the first theme in EVERY language of the run (SHG-119, issue 303): a second
+        // header line in Spanish takes the share under its floor while English holds it.
+        const shapeChecks = (at, f) => {
+          if (f.count < 3 || f.count > 6) fail('G21', at, `story has ${f.count} visible steps; ADR-0082 requires 3 to 6`);
+          if (!f.headline || !/\d/.test(f.headline)) fail('G21', at, `step headline does not state a numeric finding ("${f.headline}")`);
+          if (f.headlineWords > 12) fail('G21', at, `finding headline has ${f.headlineWords} words; ADR-0082 caps it at 12`);
+          if (!f.stage || !f.panel || !f.layout) fail('G21', at, 'story needs one visible stage and one docked panel');
+          if (f.layout && w >= opt.viewportMinWidth) {
+            const share = (f.layout.width * f.layout.height) / (w * h);
+            if (share < 0.8) fail('G21', at, `story stage and docked panel cover ${(100 * share).toFixed(1)}% of the viewport (floor 80%, ADR-0082)`);
+          }
+        };
         const mode = `${w}x${h} ${themes[0]} ${langs[0]} story`;
         const ctx = await openContext(size, themes[0], langs[0]);
         const { page, sink } = await newPage(ctx);
@@ -480,20 +493,14 @@ export async function runGate(o) {
           if (settled) fail('G21', at, `story did not settle: ${settled}`);
           const f = await page.evaluate(() => window.__caosGate.showcaseFacts());
           if (!f.present) { fail('G21', at, 'route does not render [data-story]'); continue; }
-          if (f.count < 3 || f.count > 6) fail('G21', at, `story has ${f.count} visible steps; ADR-0082 requires 3 to 6`);
-          if (!f.headline || !/\d/.test(f.headline)) fail('G21', at, `step headline does not state a numeric finding ("${f.headline}")`);
-          if (f.headlineWords > 12) fail('G21', at, `finding headline has ${f.headlineWords} words; ADR-0082 caps it at 12`);
-          if (!f.stage || !f.panel || !f.layout) fail('G21', at, 'story needs one visible stage and one docked panel');
-          if (f.layout && w >= opt.viewportMinWidth) {
-            const share = (f.layout.width * f.layout.height) / (w * h);
-            if (share < 0.8) fail('G21', at, `story stage and docked panel cover ${(100 * share).toFixed(1)}% of the viewport (floor 80%, ADR-0082)`);
-          }
+          shapeChecks(at, f);
           await calloutChecks(page, at, f);
           visited.push({ route, step: f.step, hrefs: f.links.map((x) => x.href) });
           drain(sink, at);
         }
-        // Every other context of the gate matrix: the callout checks only. The performance and interaction checks below stay
-        // at the primary size. Console errors of these loads are not drained here: the main walk loads the same routes in the
+        // Every other context of the gate matrix: the callout checks, and at the primary size with the first theme the shape checks in
+        // each other language. The performance and interaction checks below stay in the primary context. Console errors of these loads
+        // are not drained here: the main walk loads the same routes in the
         // same contexts and reports them there once.
         for (const s of sizes) for (const theme of themes) for (const lang of langs) {
           if (s === primarySize && theme === themes[0] && lang === langs[0]) continue;
@@ -509,7 +516,10 @@ export async function runGate(o) {
             if (settled) fail('G21', at, `story did not settle: ${settled}`);
             const f = await sp.evaluate(() => window.__caosGate.showcaseFacts());
             if (!f.present) fail('G21', at, 'route does not render [data-story]');
-            else await calloutChecks(sp, at, f);
+            else {
+              if (s === primarySize && theme === themes[0]) shapeChecks(at, f);
+              await calloutChecks(sp, at, f);
+            }
             ssink.splice(0);
           }
           storyContexts.push({ mode: smode, routes: stories.length });

@@ -194,3 +194,8 @@ Before execution, the discriminating browser journey is three visible anchored c
 - SHG-118. Two plants replace one view of the fixture workbench, at 390x844, with a view taller than the screen. With its only drawing at the start the gate
   must pass (before the repair it failed G6 with "nothing is drawn in the instrument"); with its only drawing at the end G6 must still fail, before and after
   the repair. No floor and no other check changes.
+
+## Story shape in every language (issue 303)
+
+- SHG-119. A plant adds a second header line to the story only in Spanish. A run with `--langs en,es` must fail G21 with the share of the viewport in
+  `1280x800 light es story` (before the repair it passed). The primary context and a run with one language are unchanged.

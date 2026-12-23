@@ -85,6 +85,11 @@ export function makePlant(cleanDir, plantDir, plant) {
     writeFileSync(join(plantDir, 'assets', 'app.css'), readFileSync(join(plantDir, 'assets', 'app.css'), 'utf8') +
       '\nhtml[lang="es"] [data-caos-callout] { display:none!important; }\n');
   }
+  // SHG-119 (issue 303): a second header line only in Spanish takes the stage and its panel under the share of the viewport, in Spanish alone
+  if (plant === 'showcase-tall-header-es') {
+    writeFileSync(join(plantDir, 'assets', 'app.css'), readFileSync(join(plantDir, 'assets', 'app.css'), 'utf8') +
+      '\nhtml[lang="es"] .caos-story-heading::after { content: "segunda"; display: block; height: 72px; }\n');
+  }
   if (plant === 'showcase-state-colour-only') {
     writeFileSync(join(plantDir, 'assets', 'app.css'), readFileSync(join(plantDir, 'assets', 'app.css'), 'utf8') +
       '\n[data-callout-state-label] { display: none !important; }\n');

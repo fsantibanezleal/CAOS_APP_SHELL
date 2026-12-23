@@ -3,6 +3,7 @@
 ### Fixed
 
 - The gate brings an element taller than the space below the sticky header in by its start, not by its middle, so G6 no longer reads "nothing is drawn" in a tall view whose chart is at its top (SHG-118, #234).
+- G21 measures the story's share of the viewport, headline, stage and panel and step count in every language of the run at the primary size, not only in the first (SHG-119, #303).
 
 ## [0.26.007] - 2026-12-16
 
