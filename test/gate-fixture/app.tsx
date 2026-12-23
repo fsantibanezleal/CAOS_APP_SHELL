@@ -593,9 +593,9 @@ function PhaseCanvas({ sim, width, height }: { sim: Sim; width: number; height: 
 
 /** Shell 0.19.4 (legit-table-at-fold): a spacer that puts the next card's table so that only 5 px of it are inside the viewport once the gate has
  * brought the open view into sight (the shape of the Contraste table card on a 390 px page, 5 px of its body at the fold). Before it measures a
- * workbench the gate centres the first tab panel (height H, offset o of the table under the panel's top) in the viewport below the sticky header:
- * panel top = c - H / 2 with c the centre of the visible area. With the spacer S, H = h0 + S, so the table top is c - h0 / 2 + o + S / 2, and S is
- * set to put that at (viewport height - 5). It renders nothing at other plants. */
+ * workbench the gate brings the first tab panel in below the sticky header (cover px high), and a panel taller than the space left, as this one is
+ * with the spacer, is aligned by its start (SHG-118): the table top is cover + o + S, with o the offset of the table under the panel's top, and the
+ * spacer S is set to put that at (viewport height - 5). It renders nothing at other plants. */
 function FoldSpacer() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -609,10 +609,8 @@ function FoldSpacer() {
       const header = document.querySelector('.site-header');
       const sticky = header && ['sticky', 'fixed'].includes(getComputedStyle(header).position);
       const cover = sticky ? header.getBoundingClientRect().bottom : 0;
-      const c = cover + (window.innerHeight - cover) / 2;
-      const h0 = panel.getBoundingClientRect().height;
       const o = table.getBoundingClientRect().top - panel.getBoundingClientRect().top;
-      el.style.height = `${Math.max(0, 2 * (window.innerHeight - 5 - c + h0 / 2 - o))}px`;
+      el.style.height = `${Math.max(0, window.innerHeight - 5 - cover - o)}px`;
     };
     place();
     window.addEventListener('resize', place);
@@ -627,6 +625,24 @@ function FoldSpacer() {
         <rect x={24} y={24} width={112} height={16} fill="var(--color-bad)" />
       </svg>
     </div>
+  );
+}
+
+/** SHG-118 (issue 234): a view taller than a phone screen whose only drawing sits at its start (`legit-tall-panel-chart-top`) or at its end
+ * (`tall-panel-chart-bottom`); nothing else in it is a drawing. */
+function TallView({ drawingAt }: { drawingAt: 'start' | 'end' }) {
+  const drawing = (
+    <svg role="img" aria-label="The drawing of the tall view" viewBox="0 0 160 64" width={160} height={64} style={{ flex: 'none' }}>
+      <rect x={0} y={0} width={160} height={64} fill="var(--color-accent)" />
+      <rect x={24} y={16} width={112} height={32} fill="var(--color-bad)" />
+    </svg>
+  );
+  return (
+    <>
+      {drawingAt === 'start' && drawing}
+      <div style={{ flex: 'none', height: 1800 }} />
+      {drawingAt === 'end' && drawing}
+    </>
   );
 }
 
@@ -1249,7 +1265,7 @@ function Workbench() {
           { id: 'model', label: { en: 'Model', es: 'Modelo' }, content: <ModelView sim={sim} /> },
           { id: 'validation', label: { en: 'Validation', es: 'Validación' }, content: <ValidationView sim={sim} focusOn={focusOn} /> },
           // the bar forms of 0.19.0 (D16-21): a floating bar (a bridge between two totals) and grouped bars with a legend; G20 drives both
-          { id: 'bars', label: { en: 'Bar forms', es: 'Formas de barras' }, content: <BarFormsView /> },
+          { id: 'bars', label: { en: 'Bar forms', es: 'Formas de barras' }, content: PLANT === 'legit-tall-panel-chart-top' ? <TallView drawingAt="start" /> : PLANT === 'tall-panel-chart-bottom' ? <TallView drawingAt="end" /> : <BarFormsView /> },
           { id: 'pending', label: { en: 'Pending', es: 'Pendiente' }, content: <PendingView /> },
         ]}
         group={PLANT === 'focus-drops-group' && focusOn ? 'model' : undefined}

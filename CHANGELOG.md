@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### Fixed
+
+- The gate brings an element taller than the space below the sticky header in by its start, not by its middle, so G6 no longer reads "nothing is drawn" in a tall view whose chart is at its top (SHG-118, #234).
+
 ## [0.26.007] - 2026-12-16
 
 ### Fixed

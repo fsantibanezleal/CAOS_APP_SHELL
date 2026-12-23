@@ -1311,7 +1311,10 @@ export function installLib() {
     // sticky header sticks in a scrolling document since known shell defect 26 was fixed)
     const cover = coverFor(el);
     const r = el.getBoundingClientRect();
-    if (r.top < cover || r.bottom > window.innerHeight) winScroll(window.scrollX, window.scrollY + r.top + r.height / 2 - (cover + (window.innerHeight - cover) / 2));
+    // An element taller than the space below the header is aligned by its start, just below the header, where an instrument draws: centring it
+    // hid both of its ends, and G6 read its empty middle (SHG-118, issue 234). One that fits is centred.
+    const room = window.innerHeight - cover;
+    if (r.top < cover || r.bottom > window.innerHeight) winScroll(window.scrollX, window.scrollY + (r.height > room ? r.top - cover : r.top + r.height / 2 - (cover + room / 2)));
     const r2 = el.getBoundingClientRect();
     if (r2.left < 0 || r2.right > window.innerWidth) winScroll(window.scrollX + r2.left + r2.width / 2 - window.innerWidth / 2, window.scrollY);
   };

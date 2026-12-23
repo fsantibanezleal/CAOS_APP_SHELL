@@ -64,6 +64,8 @@ const PLANTS = [
   { id: 'stage-floor', check: 'G6', re: /the drawing of .* keeps \d+ px under its note \(floor 140 px\)/, opts: { routes: '/app' } },
   // SHG-101: a tall real painted body cannot compensate for an overflowing outer figure.
   { id: 'plotcard-region-overflow', check: 'G6', re: /PlotCard body extends outside its outer figure/, opts: { routes: '/app', sizes: '390x844' } },
+  // SHG-118 (issue 234): a tall view is brought in by its start, so a drawing at its end is still out of sight
+  { id: 'tall-panel-chart-bottom', check: 'G6', re: /nothing is drawn in the instrument/, trail: /bars/, opts: { routes: '/app', sizes: '390x844' } },
   { id: 'repeat-ticks', check: 'G6', re: /axis tick label\(s\) repeat the label before them/, opts: { routes: '/app' } },
   // shell 0.18.0: a chart's named x ticks are measured as its other ticks are: two ticks with one name fail G6
   { id: 'named-ticks-repeat', check: 'G6', re: /named x tick label\(s\) repeat another tick's label \("deduplicated"\)/, opts: { routes: '/app' } },
@@ -334,6 +336,8 @@ const LEGIT = [
   // long case names the shell's case select shows whole (the consumer trial of 0.17.0: names of 241 and 311 px in 181 px of room, then 354 and 398 px that need three lines)
   { id: 'legit-select-two-lines', opts: { routes: '/app', requireFocus: true } },
   { id: 'legit-select-three-lines', opts: { routes: '/app', requireFocus: true } },
+  // SHG-118 (issue 234): a view taller than a phone screen with its drawing at its start is measured from its start, not from its middle
+  { id: 'legit-tall-panel-chart-top', opts: { routes: '/app', sizes: '390x844' } },
   { id: 'legit-engine-subtabs', opts: { routes: '/app,/implementation' } },
   { id: 'legit-method-view-tabs', opts: { routes: '/app,/methodology' } },
   // shell 0.19.0: a chart that turns zoom off with a reason passes every check and is listed among the waivers
