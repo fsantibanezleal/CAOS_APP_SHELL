@@ -78,6 +78,8 @@ const WIDE_FONT = ':root, :root[data-theme] { --font-sans: Verdana, "DejaVu Sans
 /** G21's 30 fps floor as a fifth-percentile frame interval, with 1 ms for vsync quantisation: at 60 Hz a frame held for two vsyncs
  * is 33.3 ms and 0.1 ms of timestamp jitter reads it as 29.94 or 30.03 fps (0.26.0). */
 export const G21_P05_INTERVAL_MS = 1000 / 30 + 1;
+/** The duration under which the browser reports no timing entry for an interaction (the observer's `durationThreshold` in gate/inpage.mjs). */
+const G21_UNREPORTED_MS = 16;
 const RATE_LIMIT = 5; // frames or mutations per second at rest above which a loop is reported (G8)
 
 async function loadKeys() {
@@ -466,6 +468,19 @@ export async function runGate(o) {
         };
         const size = primarySize;
         const [w, h] = size;
+        // What depends on the text or on the layout: the step count, the headline, one stage and one docked panel, and their share of
+        // the viewport. It runs at the primary size with the first theme in EVERY language of the run (SHG-119, issue 303): a second
+        // header line in Spanish takes the share under its floor while English holds it.
+        const shapeChecks = (at, f) => {
+          if (f.count < 3 || f.count > 6) fail('G21', at, `story has ${f.count} visible steps; ADR-0082 requires 3 to 6`);
+          if (!f.headline || !/\d/.test(f.headline)) fail('G21', at, `step headline does not state a numeric finding ("${f.headline}")`);
+          if (f.headlineWords > 12) fail('G21', at, `finding headline has ${f.headlineWords} words; ADR-0082 caps it at 12`);
+          if (!f.stage || !f.panel || !f.layout) fail('G21', at, 'story needs one visible stage and one docked panel');
+          if (f.layout && w >= opt.viewportMinWidth) {
+            const share = (f.layout.width * f.layout.height) / (w * h);
+            if (share < 0.8) fail('G21', at, `story stage and docked panel cover ${(100 * share).toFixed(1)}% of the viewport (floor 80%, ADR-0082)`);
+          }
+        };
         const mode = `${w}x${h} ${themes[0]} ${langs[0]} story`;
         const ctx = await openContext(size, themes[0], langs[0]);
         const { page, sink } = await newPage(ctx);
@@ -480,20 +495,14 @@ export async function runGate(o) {
           if (settled) fail('G21', at, `story did not settle: ${settled}`);
           const f = await page.evaluate(() => window.__caosGate.showcaseFacts());
           if (!f.present) { fail('G21', at, 'route does not render [data-story]'); continue; }
-          if (f.count < 3 || f.count > 6) fail('G21', at, `story has ${f.count} visible steps; ADR-0082 requires 3 to 6`);
-          if (!f.headline || !/\d/.test(f.headline)) fail('G21', at, `step headline does not state a numeric finding ("${f.headline}")`);
-          if (f.headlineWords > 12) fail('G21', at, `finding headline has ${f.headlineWords} words; ADR-0082 caps it at 12`);
-          if (!f.stage || !f.panel || !f.layout) fail('G21', at, 'story needs one visible stage and one docked panel');
-          if (f.layout && w >= opt.viewportMinWidth) {
-            const share = (f.layout.width * f.layout.height) / (w * h);
-            if (share < 0.8) fail('G21', at, `story stage and docked panel cover ${(100 * share).toFixed(1)}% of the viewport (floor 80%, ADR-0082)`);
-          }
+          shapeChecks(at, f);
           await calloutChecks(page, at, f);
           visited.push({ route, step: f.step, hrefs: f.links.map((x) => x.href) });
           drain(sink, at);
         }
-        // Every other context of the gate matrix: the callout checks only. The performance and interaction checks below stay
-        // at the primary size. Console errors of these loads are not drained here: the main walk loads the same routes in the
+        // Every other context of the gate matrix: the callout checks, and at the primary size with the first theme the shape checks in
+        // each other language. The performance and interaction checks below stay in the primary context. Console errors of these loads
+        // are not drained here: the main walk loads the same routes in the
         // same contexts and reports them there once.
         for (const s of sizes) for (const theme of themes) for (const lang of langs) {
           if (s === primarySize && theme === themes[0] && lang === langs[0]) continue;
@@ -509,7 +518,10 @@ export async function runGate(o) {
             if (settled) fail('G21', at, `story did not settle: ${settled}`);
             const f = await sp.evaluate(() => window.__caosGate.showcaseFacts());
             if (!f.present) fail('G21', at, 'route does not render [data-story]');
-            else await calloutChecks(sp, at, f);
+            else {
+              if (s === primarySize && theme === themes[0]) shapeChecks(at, f);
+              await calloutChecks(sp, at, f);
+            }
             ssink.splice(0);
           }
           storyContexts.push({ mode: smode, routes: stories.length });
@@ -598,9 +610,12 @@ export async function runGate(o) {
             const interval = frameFacts.p05Interval ?? 1000 / frameFacts.p05;
             if (interval > G21_P05_INTERVAL_MS) fail('G21', { route: first.route, mode }, `story fifth-percentile frame interval is ${interval.toFixed(1)} ms (${(1000 / interval).toFixed(1)} fps); ADR-0082 floor is 30 fps, judged as an interval of at most ${G21_P05_INTERVAL_MS.toFixed(1)} ms (1000/30 + 1 ms of vsync tolerance)`);
           }
-          const interactions = await page.evaluate(() => window.__caosGate.storyPerformanceFacts().events);
-          if (!interactions.length) fail('G21', { route: first.route, mode }, 'browser interaction latency was not measurable');
-          else if (Math.max(...interactions.map((entry) => entry.duration)) > 200) fail('G21', { route: first.route, mode }, `story interaction latency is ${Math.max(...interactions.map((entry) => entry.duration)).toFixed(0)} ms; ADR-0082 ceiling is 200 ms`);
+          // The entry is delivered after the paint it times, so the gate waits for one, with a bound. A click the gate never saw is not
+          // measured, whatever else was reported; one it saw painted within the browser's reporting threshold needs no entry (SHG-121).
+          await page.waitForFunction(() => window.__caosGate.storyPerformanceFacts().events.length > 0, null, { timeout: 2000, polling: 100 }).catch(() => undefined);
+          const { events: interactions, click } = await page.evaluate(() => window.__caosGate.storyPerformanceFacts());
+          if (!click || (!interactions.length && !(click.frame !== null && click.frame <= G21_UNREPORTED_MS))) fail('G21', { route: first.route, mode }, 'browser interaction latency was not measurable');
+          else if (interactions.length && Math.max(...interactions.map((entry) => entry.duration)) > 200) fail('G21', { route: first.route, mode }, `story interaction latency is ${Math.max(...interactions.map((entry) => entry.duration)).toFixed(0)} ms; ADR-0082 ceiling is 200 ms`);
           await page.emulateMedia({ reducedMotion: 'reduce' });
           const anyOtherLink = page.locator('[data-story-link]').nth(1);
           if (await anyOtherLink.count()) {

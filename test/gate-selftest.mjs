@@ -64,6 +64,8 @@ const PLANTS = [
   { id: 'stage-floor', check: 'G6', re: /the drawing of .* keeps \d+ px under its note \(floor 140 px\)/, opts: { routes: '/app' } },
   // SHG-101: a tall real painted body cannot compensate for an overflowing outer figure.
   { id: 'plotcard-region-overflow', check: 'G6', re: /PlotCard body extends outside its outer figure/, opts: { routes: '/app', sizes: '390x844' } },
+  // SHG-118 (issue 234): a tall view is brought in by its start, so a drawing at its end is still out of sight
+  { id: 'tall-panel-chart-bottom', check: 'G6', re: /nothing is drawn in the instrument/, trail: /bars/, opts: { routes: '/app', sizes: '390x844' } },
   { id: 'repeat-ticks', check: 'G6', re: /axis tick label\(s\) repeat the label before them/, opts: { routes: '/app' } },
   // shell 0.18.0: a chart's named x ticks are measured as its other ticks are: two ticks with one name fail G6
   { id: 'named-ticks-repeat', check: 'G6', re: /named x tick label\(s\) repeat another tick's label \("deduplicated"\)/, opts: { routes: '/app' } },
@@ -94,6 +96,8 @@ const PLANTS = [
   // dense paragraph under an opaque cover still counts three of four, and is not a budget error
   { id: 'long-document-covered', check: 'ADR-0017.2', re: /Methodology, method area, topic "Theory" \(EN\): 3 dense paragraphs, the floor is 4/, opts: { routes: '/methodology' } },
   { id: 'math-over-text', check: 'ADR-0017.2', re: /Methodology, method area, topic "Theory" \(EN\): 3 dense paragraphs, the floor is 4/, opts: { routes: '/methodology' } },
+  // SHG-120 (issue 302): the inset of the corner samples does not admit a pill whose corner another element covers
+  { id: 'pill-control-covered', check: 'ADR-0017.2', re: /live area.*0 controls, the floor is 1/, opts: { routes: '/benchmark' } },
   { id: 'never-ready', check: 'G7', re: /data-state="loading"/, opts: { routes: '/app,/benchmark', settleMs: 3000 } },
   { id: 'raf-loop', check: 'G8', re: /animation frames/, opts: { routes: '/app' } },
   { id: 'mutation-loop', check: 'G8', re: /DOM mutations/, opts: { routes: '/app' } },
@@ -312,11 +316,16 @@ const PLANTS = [
   { id: 'showcase-overlap-mobile', check: 'G21', re: /callouts \w+ and \w+ overlap/, mode: /^390x844 light en story$/, opts: { ...SHOWCASE, sizes: '390x844,1280x800' } },
   { id: 'showcase-overlap-es', check: 'G21', re: /callouts power and recovery overlap/, mode: /^1280x800 light es story$/, opts: { ...SHOWCASE, langs: 'en,es' } },
   { id: 'showcase-hidden-es', check: 'G21', re: /stage has 0 visible anchored callouts; ADR-0082 requires at least 3/, mode: /^1280x800 light es story$/, opts: { ...SHOWCASE, langs: 'en,es' } },
+  // SHG-119 (issue 303): the share of the viewport, the headline, the stage and panel and the step count are measured in every language of the run
+  { id: 'showcase-tall-header-es', check: 'G21', re: /story stage and docked panel cover [\d.]+% of the viewport \(floor 80%, ADR-0082\)/, mode: /^1280x800 light es story$/, opts: { ...SHOWCASE, langs: 'en,es' } },
   { id: 'showcase-state-colour-only', check: 'G21', re: /callout feed shows its state by colour alone/, opts: SHOWCASE },
   { id: 'showcase-unit-hidden', check: 'G21', re: /callout feed value or unit is not completely visible/, opts: SHOWCASE },
   { id: 'showcase-value-clipped', check: 'G21', re: /callout feed value or unit is clipped/, opts: SHOWCASE },
   // shell 0.26.0: a fifth-percentile frame of three vsyncs (50 ms, 20 fps) fails the 30 fps floor (the 33.4 ms one is the legit page below)
   { id: 'showcase-p05-50ms', check: 'G21', re: /story fifth-percentile frame interval is 50\.0 ms \(20\.0 fps\)/, opts: SHOWCASE },
+  // SHG-121 (issue 301): a handler over the ceiling still fails, and a click that never reaches the page still reads as not measurable
+  { id: 'showcase-slow-handler', check: 'G21', re: /story interaction latency is \d+ ms; ADR-0082 ceiling is 200 ms/, opts: SHOWCASE },
+  { id: 'showcase-click-swallowed', check: 'G21', re: /browser interaction latency was not measurable/, opts: SHOWCASE },
   // shell 0.25.0 (issues 207 and 208): 14 long-named variants as chips scroll the rail (the same list in `layout: 'select'` is the legit page below);
   // a product script that moves a chart's crosshair on every scroll makes the document walk see the readout change
   { id: 'variants-long-chips', check: 'ADR-0071.6', re: /the rail scrolls: \d+px of content in \d+px/, opts: { routes: '/app' } },
@@ -334,6 +343,8 @@ const LEGIT = [
   // long case names the shell's case select shows whole (the consumer trial of 0.17.0: names of 241 and 311 px in 181 px of room, then 354 and 398 px that need three lines)
   { id: 'legit-select-two-lines', opts: { routes: '/app', requireFocus: true } },
   { id: 'legit-select-three-lines', opts: { routes: '/app', requireFocus: true } },
+  // SHG-118 (issue 234): a view taller than a phone screen with its drawing at its start is measured from its start, not from its middle
+  { id: 'legit-tall-panel-chart-top', opts: { routes: '/app', sizes: '390x844' } },
   { id: 'legit-engine-subtabs', opts: { routes: '/app,/implementation' } },
   { id: 'legit-method-view-tabs', opts: { routes: '/app,/methodology' } },
   // shell 0.19.0: a chart that turns zoom off with a reason passes every check and is listed among the waivers
@@ -558,6 +569,26 @@ ${show(r)}`);
       if (p.waiver) assert.ok((r.waivers ?? []).some((w) => w.floor === 'chart zoom off' && w.valid && p.waiver.test(w.reason)), `the waiver of ${p.id} is not listed: ${JSON.stringify(r.waivers)}`);
     });
   }
+});
+
+test('a one-digit pill control 30 px wide counts at ten fractional offsets (SHG-120, issue 302)', { timeout: 900_000 }, async () => {
+  // its corner samples fell outside the rounded shape at some offsets, and the Benchmark live area read "0 controls"
+  const failed = [];
+  for (let tenths = 0; tenths < 10; tenths += 1) {
+    const plant = `pill-control-${tenths}`;
+    const dir = makePlant(clean, join(work, `plant-${plant}`), plant);
+    const r = await runGate({ ...QUICK, serve: dir, routes: '/benchmark', expectBrand: BRAND, out: join(work, `out-${plant}`) });
+    if (r.failures.length) failed.push(`offset 0.${tenths}px\n${show(r)}`);
+  }
+  assert.equal(failed.length, 0, failed.join('\n'));
+});
+
+test('a story click the browser reports no timing entry for is judged by the frame the gate saw (SHG-121, issue 301)', { timeout: 600_000 }, async () => {
+  // the click of the step change runs no handler and the browser reports no entry, as it does under 16 ms: the fastest result read as a
+  // failure. (The stage does not move without its handler, so only the latency is asserted.)
+  const dir = makePlant(clean, join(work, 'plant-showcase-fast-handler'), 'showcase-fast-handler');
+  const r = await runGate({ ...QUICK, ...SHOWCASE, serve: dir, expectBrand: BRAND, out: join(work, 'out-showcase-fast-handler') });
+  assert.equal(r.failures.filter((f) => /interaction latency/.test(f.message)).length, 0, show(r));
 });
 
 test('the CLI exits 2 without a subject and 1 on a failing subject', { timeout: 300_000 }, () => {
