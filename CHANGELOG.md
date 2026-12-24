@@ -1,4 +1,4 @@
-## [Unreleased]
+## [0.26.008] - 2026-12-23
 
 ### Fixed
 
@@ -6,6 +6,10 @@
 - G21 measures the story's share of the viewport, headline, stage and panel and step count in every language of the run at the primary size, not only in the first (SHG-119, #303).
 - A control with rounded ends counts again at every fractional offset: its corner hit tests are taken inside the painted shape (SHG-120, #302).
 - G21 no longer reports an interaction as not measurable when it is under the browser's 16 ms reporting threshold or its entry arrives late: it waits up to 2 s for the entry, and judges a click without one by the frame its own listener saw. A click that never reaches the page still fails (SHG-121, #301).
+
+### Adoption
+
+- Only `gate/` changes; the components and their styles are those of 0.26.7. A product whose story keeps its floor only in the first language of its gate run fails G21 after adopting this release: shorten the text that takes a second line.
 
 ## [0.26.007] - 2026-12-16
 
