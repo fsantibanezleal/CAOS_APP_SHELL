@@ -188,3 +188,26 @@ Before execution, the discriminating browser journey is three visible anchored c
 ## PlotCard region containment (issue 259)
 
 - SHG-101. A planted card keeps a real painted drawing and existing stage-floor evidence while its direct body extends beyond the outer figure. G6 must report that body/figure contradiction rather than accept a sufficiently tall or painted body. The clean fixture and normal-flow cards remain positive controls; no floor, route or existing check is relaxed.
+
+## Tall views are brought in by their start (issue 234)
+
+- SHG-118. Two plants replace one view of the fixture workbench, at 390x844, with a view taller than the screen. With its only drawing at the start the gate
+  must pass (before the repair it failed G6 with "nothing is drawn in the instrument"); with its only drawing at the end G6 must still fail, before and after
+  the repair. No floor and no other check changes.
+
+## Story shape in every language (issue 303)
+
+- SHG-119. A plant adds a second header line to the story only in Spanish. A run with `--langs en,es` must fail G21 with the share of the viewport in
+  `1280x800 light es story` (before the repair it passed). The primary context and a run with one language are unchanged.
+
+## Rounded controls (issue 302)
+
+- SHG-120. The Benchmark live panel's one control is planted as a pill of one digit, 30 by 32 px, at ten vertical offsets of a tenth of a pixel and a fixed
+  horizontal offset of 0.3 px. The gate must count it at all ten (before the repair it read "0 controls" at some of them). The same pill with another element
+  over its top left corner must still not count.
+
+## Interaction latency without a timing entry (issue 301)
+
+- SHG-121. Three plants act on the story's next-step button. A click with no handler and no timing entry must not fail the latency check (before the repair it
+  read "not measurable"). A handler that blocks for 300 ms must still fail the 200 ms ceiling. A button disabled between the press and the release, so no
+  click reaches the page, must still fail as not measurable even though the press itself may be timed.

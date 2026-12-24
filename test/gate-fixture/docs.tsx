@@ -808,7 +808,15 @@ function Benchmark({ lang, plant, status }: { lang: Lang; plant: string; status:
         )}
       </DocSection>
       <DocSection title={{ en: 'The live panel', es: 'El panel en vivo' }} area="live" refs={REFS}>
-        {plant === 'floor-live-button' ? (
+        {plant.startsWith('pill-control') ? (
+          // SHG-120 (issue 302): the panel's one control is a pill of one digit, 30 by 32 px, pushed down by a fraction of a pixel
+          // (`pill-control-<tenths>`), 0.3 px to the right, the horizontal fraction at which a corner sample can miss; `pill-control-covered` lays
+          // another element over its top left corner
+          <div style={{ position: 'relative', paddingTop: (Number(plant.split('-')[2]) || 0) / 10, paddingLeft: 0.3 }}>
+            <button type="button" data-control="contact" style={{ display: 'block', boxSizing: 'border-box', width: 30, height: 32, padding: 0, borderRadius: 15, border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-fg)' }}>1</button>
+            {plant === 'pill-control-covered' && <span style={{ position: 'absolute', left: 0, top: 0, width: 10, height: 10, background: 'var(--color-bad)' }} />}
+          </div>
+        ) : plant === 'floor-live-button' ? (
           // a button that is not a registered control of the panel
           <button type="button">{lbl('Copy the setting', 'Copiar el ajuste')}</button>
         ) : (

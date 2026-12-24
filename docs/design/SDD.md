@@ -484,6 +484,8 @@ Version 0.26.003 adds an opt-in Focus control disclosure (SHF-041/042), measures
 
 Version 0.26.004 adds the explicit unquantified executive cause state (SHD-089 to SHD-092). Schema 2.1.0 accepts null only with a substantive bilingual evidence note, prints no invented numeric share and keeps existing numeric documents valid. The semantic validator, rendered field markers and measured gate apply the same note rules. Exact-pin adoption and the complete installed-package gate remain required.
 
+Version 0.26.008 corrects four readings of the measured gate (SHG-118 to SHG-121), each with a test that fails on 0.26.7: a view taller than the screen is brought in by its start, the shape of the story is judged in every language of the run, a control is hit-tested inside the shape it paints, and a click the browser reports no timing entry for is judged by the frame the gate saw. No component, style or runtime export changes.
+
 ### Pending issue 259: mobile PlotCard region containment
 
 The proposed SHW-075 correction preserves the published mobile body-height clamp but prevents the containing filling figure from shrinking below its complete regions; tall figures use the existing parent scroll owner. SHG-101 adds measured direct-region containment so a large body outside a smaller figure cannot evade G6. Actual released-component browser RED/GREEN, positive normal-flow compatibility and the existing full browser/gate suites remain required. This design checkpoint assigns no release version and does not modify the other active release reservation.

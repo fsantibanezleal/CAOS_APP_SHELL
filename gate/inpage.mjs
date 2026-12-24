@@ -18,10 +18,20 @@ export function installLib() {
       storyPerformance.events.push(...list.getEntries().filter((entry) => entry.interactionId > 0).map((entry) => ({ name: entry.name, duration: entry.duration })));
     }).observe({ type: 'event', buffered: true, durationThreshold: 16 });
   } catch { /* G21 reports no interaction samples as an unmeasured requirement. */ }
-  G.resetStoryInteractions = () => { storyPerformance.events = []; };
+  // The browser reports no entry for an interaction under 16 ms, so the gate records the reader's click itself and the frame after it:
+  // no entry for a click that was painted at once is a measure, and a click that never arrived is not (SHG-121, issue 301).
+  let storyClick = null; // { frame: ms from the click to the next frame, or null until it comes }
+  const storyFrame = window.requestAnimationFrame?.bind(window); // the native one: this frame is not the page's, G8 does not count it
+  window.addEventListener?.('click', (event) => {
+    if (!event.isTrusted || storyClick || !storyFrame) return;
+    const seen = (storyClick = { frame: null });
+    storyFrame(() => { seen.frame = performance.now() - event.timeStamp; });
+  }, true);
+  G.resetStoryInteractions = () => { storyPerformance.events = []; storyClick = null; };
   G.storyPerformanceFacts = () => ({
     lcp: storyPerformance.lcp,
     events: storyPerformance.events.slice(),
+    click: storyClick && { frame: storyClick.frame },
     assets3d: performance.getEntriesByType('resource').filter((entry) => /\.(?:glb|gltf|bin|ktx2|basis|draco|obj|mtl|stl|fbx)(?:$|\?)/i.test(entry.name))
       .map((entry) => ({ name: entry.name, bytes: entry.transferSize || entry.encodedBodySize || 0 })),
   });
@@ -1041,6 +1051,25 @@ export function installLib() {
       }
       return false;
     };
+    // A control with rounded ends paints less than its box: a corner sample outside the painted shape hits what is behind it, and a
+    // whole, uncovered pill of 30 px was never witnessed at some fractional offsets (SHG-120, issue 302). For each corner, the distance a
+    // sample keeps from its two sides so it lies inside the rounded shape: r(1 - 1/sqrt 2) + 1 px of the radius the browser uses (its
+    // computed value, a percentage of the box, scaled down when the radii of a side exceed it). A square corner keeps none.
+    const cornerInsets = (el, rect) => {
+      const s = getComputedStyle(el);
+      const radius = (name) => {
+        const [h, v = h] = s[name].split(' ');
+        const px = (value, side) => (value.endsWith('%') ? (parseFloat(value) / 100) * side : parseFloat(value)) || 0;
+        return { x: px(h, rect.width), y: px(v, rect.height) };
+      };
+      const tl = radius('borderTopLeftRadius'), tr = radius('borderTopRightRadius');
+      const bl = radius('borderBottomLeftRadius'), br = radius('borderBottomRightRadius');
+      const scale = Math.min(1, ...[[rect.width, tl.x + tr.x], [rect.width, bl.x + br.x], [rect.height, tl.y + bl.y], [rect.height, tr.y + br.y]]
+        .filter(([, sum]) => sum > 0).map(([side, sum]) => side / sum));
+      const inset = (r) => (r > 0 ? r * scale * (1 - Math.SQRT1_2) + 1 : 0);
+      const corner = (r) => ({ x: inset(r.x), y: inset(r.y) });
+      return { tl: corner(tl), tr: corner(tr), bl: corner(bl), br: corner(br) };
+    };
     const clearFragment = (rect, parent, control = false) => {
       const b = clipRect(rect, parent, page, true);
       if (!b || rect.width < 0.1 || rect.height < 0.1) return false;
@@ -1072,8 +1101,12 @@ export function installLib() {
           || ['Top', 'Right', 'Bottom', 'Left'].some((side) => parseFloat(cs[`border${side}Width`]) > 0 && (parseColor(cs[`border${side}Color`])?.a ?? 0) > 0);
       };
       const inert = (e) => !parent.closest('.katex') && Boolean(e.closest('.katex')) && !paints(e);
+      const insets = control ? cornerInsets(parent, rect) : null;
       for (const q of [0.15, 0.5, 0.85]) for (const v of [0.15, 0.5, 0.85]) {
-        const x = sampleAt(rect.left, rect.right, q), y = sampleAt(rect.top, rect.bottom, v);
+        let x = sampleAt(rect.left, rect.right, q), y = sampleAt(rect.top, rect.bottom, v);
+        const at = insets && q !== 0.5 && v !== 0.5 ? insets[`${v < 0.5 ? 't' : 'b'}${q < 0.5 ? 'l' : 'r'}`] : null;
+        if (at?.x) x = q < 0.5 ? Math.max(x, Math.ceil(rect.left + at.x)) : Math.min(x, Math.floor(rect.right - at.x));
+        if (at?.y) y = v < 0.5 ? Math.max(y, Math.ceil(rect.top + at.y)) : Math.min(y, Math.floor(rect.bottom - at.y));
         let hit = document.elementFromPoint(x, y);
         if (hit && inert(hit)) hit = document.elementsFromPoint(x, y).find((e) => !inert(e)) ?? null;
         const transparentFallthrough = getComputedStyle(parent).pointerEvents === 'none' && hit?.contains(parent);
@@ -1311,7 +1344,10 @@ export function installLib() {
     // sticky header sticks in a scrolling document since known shell defect 26 was fixed)
     const cover = coverFor(el);
     const r = el.getBoundingClientRect();
-    if (r.top < cover || r.bottom > window.innerHeight) winScroll(window.scrollX, window.scrollY + r.top + r.height / 2 - (cover + (window.innerHeight - cover) / 2));
+    // An element taller than the space below the header is aligned by its start, just below the header, where an instrument draws: centring it
+    // hid both of its ends, and G6 read its empty middle (SHG-118, issue 234). One that fits is centred.
+    const room = window.innerHeight - cover;
+    if (r.top < cover || r.bottom > window.innerHeight) winScroll(window.scrollX, window.scrollY + (r.height > room ? r.top - cover : r.top + r.height / 2 - (cover + room / 2)));
     const r2 = el.getBoundingClientRect();
     if (r2.left < 0 || r2.right > window.innerWidth) winScroll(window.scrollX + r2.left + r2.width / 2 - window.innerWidth / 2, window.scrollY);
   };
