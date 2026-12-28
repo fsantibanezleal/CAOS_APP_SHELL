@@ -1,3 +1,12 @@
+## [0.27.000] - 2026-12-28
+
+### Added
+
+- StoryFrame supports an opt-in evidence disclosure with reciprocal selection, keyboard focus restoration and a responsive layout. G21 measures the disclosed state and verifies that its controls work (#311).
+
+### Adoption
+
+- Pin shell 0.27.0 exactly. Run the packed-consumer acceptance and the full local browser and G15 gates before release.
 ## [0.26.008] - 2026-12-23
 
 ### Fixed
