@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { startHarness } from './harness.ts';
 
-test('SHW-077 disclosure preserves drawing and keeps phone evidence visible', async () => {
+test('disclosure preserves drawing and keeps phone evidence visible', async () => {
   const h = await startHarness(`
     import React from 'react';
     import { createRoot } from 'react-dom/client';
@@ -16,7 +16,7 @@ test('SHW-077 disclosure preserves drawing and keeps phone evidence visible', as
   `);
   try {
     const page = await h.browser.newPage({ viewport: { width: 1280, height: 800 } });
-    await page.goto(h.url);
+    await page.goto(h.address);
     const toggle = page.locator('[data-story-panel-toggle]');
     await toggle.waitFor();
     const drawing = await page.locator('#subject').elementHandle();

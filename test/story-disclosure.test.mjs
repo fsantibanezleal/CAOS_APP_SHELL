@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { storyDisclosureFailures } from '../gate/run.mjs';
 
-test('SHG-122 rejects missing controls, concealed evidence and small drawings', () => {
+test('rejects missing controls, concealed evidence and small drawings', () => {
   const facts = { panelLayout: 'disclosure', viewport: { width: 1280, height: 800 },
     panelId: 'evidence', panelHidden: true, panelVisible: false,
     panelToggle: { count: 1, tag: 'BUTTON', visible: true, disabled: false, name: 'Show evidence', controls: 'evidence', expanded: 'false' },
